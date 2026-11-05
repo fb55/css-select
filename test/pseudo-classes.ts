@@ -182,111 +182,152 @@ describe(":empty", () => {
 
 describe(":has", () => {
     const preceding = '<div class="p" id="target"></div>';
-    const nestedSelectors = [
-        {
-            selector: ".p:has(+ .a:not(.b))",
-            html: `${preceding}<div class="a b"></div>`,
-            expected: false,
-            relativeExpected: true,
-        },
-        {
-            selector: ".p:has(+ :is(.a))",
-            html: `${preceding}<div class="a"></div>`,
-            expected: true,
-            relativeExpected: false,
-        },
-        {
-            selector: ".p:has(~ :where(.a, .b))",
-            html: `${preceding}<i></i><div class="b"></div>`,
-            expected: true,
-            relativeExpected: false,
-        },
-        {
-            selector: ".p:has(+ input:checked)",
-            html: `${preceding}<input type="checkbox" checked>`,
-            expected: true,
-            relativeExpected: false,
-        },
-        {
-            selector: ".p:has(+ :nth-child(2 of .a))",
-            html: `<i class="a"></i>${preceding}<i class="a"></i>`,
-            expected: true,
-            relativeExpected: false,
-        },
-        {
-            selector: ".p:has(> .a:is(.x .a))",
-            html: '<section class="x"><div class="p" id="target"><b class="a"></b></div></section>',
-            expected: true,
-            relativeExpected: false,
-        },
-        {
-            selector: ".p:has(+ :matches(.a))",
-            html: `${preceding}<div class="a"></div>`,
-            expected: true,
-            relativeExpected: false,
-        },
-        {
-            selector: ".p:has(+ :is(:where(.a)))",
-            html: `${preceding}<div class="a"></div>`,
-            expected: true,
-            relativeExpected: false,
-        },
-        {
-            selector: ".p:has(> .a:not(.b))",
-            html: '<div class="p" id="target"><b class="a"></b></div>',
-            expected: true,
-            relativeExpected: true,
-        },
-        {
-            selector: ".p:has(> .a:is(.b))",
-            html: '<div class="p" id="target"><b class="a"></b></div>',
-            expected: false,
-            relativeExpected: false,
-        },
-    ];
 
-    it.each(nestedSelectors)(
-        "should honor relativeSelector: false in $selector",
-        ({ selector, html, expected }) => {
-            const document = parseDocument(html);
-            const [target] = CSSselect.selectAll<AnyNode, Element>(
-                "#target",
-                document,
+    it.each([true, false])(
+        "should check relative nested selectors against each :has anchor (cacheResults: %s)",
+        (cacheResults) => {
+            const dom = parseDocument(
+                '<div id="outer"><main><div id="inner"><p></p></div></main></div>',
             );
+            const options = { cacheResults, relativeSubselectors: true };
 
-            for (const isCacheResults of [true, false]) {
-                const options = {
-                    relativeSelector: false,
-                    cacheResults: isCacheResults,
-                };
-                expect(CSSselect.compile(selector, options)(target)).toBe(
-                    expected,
-                );
-                expect(CSSselect.is(target, selector, options)).toBe(expected);
+            for (const selector of [
+                "div:has(:is(> p))",
+                "div:has(:nth-child(1 of > p))",
+            ]) {
                 expect(
                     CSSselect.selectAll<AnyNode, Element>(
                         selector,
-                        document,
+                        dom,
                         options,
-                    ).includes(target),
-                ).toBe(expected);
+                    ).map((element) => element.attribs["id"]),
+                ).toStrictEqual(["inner"]);
             }
         },
     );
 
-    it.each(nestedSelectors)(
-        "should retain enabled and default relative behavior in $selector",
-        ({ selector, html, relativeExpected }) => {
+    it.each([true, false])(
+        "should not reuse an ancestor's result if a relative nested selector has a combinator (cacheResults: %s)",
+        (cacheResults) => {
+            // `.x` is the outer `div`, so `.y` elements are `.x .y` only for it.
+            const dom = parseDocument(
+                '<div class="x y"><div id="inner" class="y"><span class="y"><i></i></span></div></div>',
+            );
+            const options = {
+                cacheResults,
+                relativeSubselectors: true,
+                pseudos: { blocked: ".x .y" },
+            };
+
+            for (const selector of [
+                "div:has(:not(:is(.x .y)) > i)",
+                "div:has(:not(:blocked) > i)",
+            ]) {
+                expect(
+                    CSSselect.selectAll<AnyNode, Element>(
+                        selector,
+                        dom,
+                        options,
+                    ).map((element) => element.attribs["id"]),
+                ).toStrictEqual(["inner"]);
+            }
+        },
+    );
+
+    it("should reuse an ancestor's result if only a nested :has() has a combinator", () => {
+        const dom = parseDocument(
+            "<div><div><div><span><b></b></span></div></div></div>",
+        );
+        let calls = 0;
+        const options = {
+            relativeSubselectors: true,
+            pseudos: { seen: () => ++calls > 0 },
+        };
+
+        expect(
+            CSSselect.selectAll("div:has(span:seen:has(> a))", dom, options),
+        ).toHaveLength(0);
+        expect(calls).toBe(1);
+    });
+
+    it("should not parse the argument of a user-defined :nth-child", () => {
+        const dom = parseDocument("<div><p></p></div>");
+        const options = {
+            relativeSubselectors: true,
+            pseudos: {
+                "nth-child": (element: Element, argument?: string | null) =>
+                    element.name === "p" && argument === "1 of 50%",
+            },
+        };
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(
+                "div:has(:nth-child(1 of 50%))",
+                dom,
+                options,
+            ),
+        ).toHaveLength(1);
+    });
+
+    it.each([
+        {
+            selector: ".p:has(+ .a:not(.b))",
+            html: `${preceding}<div class="a b"></div>`,
+            options: {},
+            expected: false,
+        },
+        {
+            selector: ".p:has(+ :is(.a))",
+            html: `${preceding}<div class="a"></div>`,
+            options: {},
+            expected: true,
+        },
+        {
+            selector: ".p:has(+ :is(.a))",
+            html: `${preceding}<div class="a"></div>`,
+            options: { relativeSubselectors: true },
+            expected: false,
+        },
+        {
+            selector: ".p:has(+ :nth-child(2 of .a))",
+            html: `<i class="a"></i>${preceding}<i class="a"></i>`,
+            options: {},
+            expected: true,
+        },
+        {
+            selector: ".p:has(:is(> .a))",
+            html: '<div><div class="p" id="target"><b class="a"></b></div></div>',
+            options: { relativeSubselectors: true },
+            expected: true,
+        },
+        {
+            selector: ".p:has(> .a:is(.x .a))",
+            html: '<section class="x"><div class="p" id="target"><b class="a"></b></div></section>',
+            options: {},
+            expected: true,
+        },
+        {
+            selector: ".p:has(:is(.x .a))",
+            html: '<section class="x"><div class="p" id="target"><b class="a"></b></div></section>',
+            options: { relativeSubselectors: true },
+            expected: false,
+        },
+    ])(
+        "should match selectors nested in $selector with $options",
+        ({ selector, html, options, expected }) => {
             const document = parseDocument(html);
             const [target] = CSSselect.selectAll<AnyNode, Element>(
                 "#target",
                 document,
             );
 
-            for (const options of [undefined, { relativeSelector: true }]) {
-                expect(CSSselect.compile(selector, options)(target)).toBe(
-                    relativeExpected,
-                );
+            for (const isRelativeSelector of [true, false]) {
+                expect(
+                    CSSselect.is(target, selector, {
+                        ...options,
+                        relativeSelector: isRelativeSelector,
+                    }),
+                ).toBe(expected);
             }
         },
     );

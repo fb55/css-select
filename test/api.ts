@@ -303,7 +303,13 @@ describe("API", () => {
             expect(matches).toHaveLength(1);
             expect(matches[0].name).toBe("div");
 
-            matches = CSSselect.selectAll(":matches(> p)", [dom]);
+            expect(() => CSSselect.selectAll(":matches(> p)", [dom])).toThrow(
+                "`relativeSubselectors`",
+            );
+
+            matches = CSSselect.selectAll(":matches(> p)", [dom], {
+                relativeSubselectors: true,
+            });
             expect(matches).toHaveLength(1);
             expect(matches[0].name).toBe("p");
 
