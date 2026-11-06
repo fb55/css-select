@@ -98,6 +98,9 @@ export function compileToken<Node, ElementNode extends Node>(
 
     let shouldTestNextSiblings = false;
     let query: CompiledQuery<ElementNode> = boolbase.falseFunc;
+    // Three or more alternatives are tested in a loop; two match faster as one closure.
+    const alternatives: CompiledQuery<ElementNode>[] | undefined =
+        token.length > 2 ? [] : undefined;
 
     combineLoop: for (const rules of token) {
         if (rules.length >= 2) {
@@ -152,7 +155,23 @@ export function compileToken<Node, ElementNode extends Node>(
             return rootFunction;
         }
 
-        query = query === boolbase.falseFunc ? next : or(query, next);
+        if (alternatives === undefined) {
+            query = query === boolbase.falseFunc ? next : or(query, next);
+        } else {
+            alternatives.push(next);
+        }
+    }
+
+    if (alternatives !== undefined && alternatives.length > 0) {
+        query =
+            alternatives.length === 1
+                ? alternatives[0]
+                : (element) => {
+                      for (const alternative of alternatives) {
+                          if (alternative(element)) return true;
+                      }
+                      return false;
+                  };
     }
 
     query.shouldTestNextSiblings = shouldTestNextSiblings;

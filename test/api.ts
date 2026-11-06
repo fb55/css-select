@@ -106,6 +106,28 @@ describe("API", () => {
             ).toBeNull();
         });
 
+        it("should match a list of 20,000 selectors", () => {
+            const document = parseDocument("<a></a><b></b>");
+            expect(
+                CSSselect.selectAll(`${"z,".repeat(20_000)}b`, document),
+            ).toHaveLength(1);
+        });
+
+        it("should test a list's alternatives in order, up to the first match", () => {
+            const seen: string[] = [];
+            const record = (name: string, isMatch: boolean) => () => {
+                seen.push(name);
+                return isMatch;
+            };
+            const pseudos = {
+                a: record("a", false),
+                b: record("b", true),
+                c: record("c", true),
+            };
+            expect(CSSselect.is(dom, ":a, :b, :c", { pseudos })).toBe(true);
+            expect(seen).toStrictEqual(["a", "b"]);
+        });
+
         it("cannot query element within template context, but still query template itself", () => {
             const document = parseDocument(
                 `<template><div><p id="insert"></p></div></template>`,
