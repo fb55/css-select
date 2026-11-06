@@ -67,6 +67,99 @@ describe("API", () => {
             const ps = CSSselect.selectAll("p", [dom]);
             expect(CSSselect.selectAll("p", ps)).toStrictEqual(ps);
         });
+        it("should read an array context a bounded number of times for `:scope`", () => {
+            const count = 2000;
+            const [div] = parseDocument(
+                `<div>${"<p><b></b></p>".repeat(count)}</div>`,
+            ).children as Element[];
+            let reads = 0;
+            const context = new Proxy(div.children, {
+                get(target, key, receiver) {
+                    reads++;
+                    return Reflect.get(target, key, receiver);
+                },
+            });
+
+            expect(CSSselect.selectAll("> b", div, { context })).toHaveLength(
+                count,
+            );
+            // Scans read the context up to 64 times before a set is used.
+            expect(reads).toBeLessThanOrEqual(100 * count);
+        });
+        it("should match `:scope` against the context as `removeSubsets` leaves it", () => {
+            const [div, section] = parseDocument(
+                `<div><b id=outer></b><p><b id=inner></b></p>${"<i></i>".repeat(100)}</div><section><b></b></section>`,
+            ).children as Element[];
+            const context = [div, ...(div.children as Element[])];
+            const inner = (div.children[1] as Element).children[0] as Element;
+            const query = CSSselect.compile("> b", undefined, context);
+
+            // Misses read the whole context; after 64 of them, a set is used.
+            for (let index = 0; index < 100; index++) {
+                expect(query(section.children[0] as Element)).toBe(false);
+            }
+            expect(query(inner)).toBe(true);
+            // `selectAll` drops the nested nodes from the context before testing.
+            expect(
+                CSSselect.selectAll(query, context).map(
+                    (element) => element.attribs["id"],
+                ),
+            ).toStrictEqual(["outer"]);
+            expect(query(inner)).toBe(false);
+        });
+        it("should find NaN and holes in a long context for `:scope` as `includes` does", () => {
+            const context: unknown[] = Array.from({ length: 64 }, () => ({}));
+            context.push(Number("NaN"));
+            // A hole, which `includes` reads as `undefined`.
+            context.length++;
+            const query = CSSselect._compileUnsafe<unknown, unknown>(
+                ":scope",
+                undefined,
+                context,
+            );
+
+            expect(query(Number("NaN"))).toBe(true);
+            expect(query(undefined)).toBe(true);
+        });
+        it("should scan a long context afresh for `:scope` once its length changes", () => {
+            const [other, ...items] = CSSselect.selectAll(
+                "i",
+                parseDocument("<i></i>".repeat(101)),
+            );
+            let reads = 0;
+            const context = new Proxy(items, {
+                get(target, key, receiver) {
+                    // Count the indexed slots read.
+                    if (typeof key === "string" && !Number.isNaN(Number(key))) {
+                        reads++;
+                    }
+                    return Reflect.get(target, key, receiver);
+                },
+            });
+            const query = CSSselect.compile(":scope", undefined, context);
+
+            // Misses read the whole context; after 64 of them, a set is used.
+            for (let index = 0; index < 100; index++) {
+                expect(query(other)).toBe(false);
+            }
+            items.pop();
+            reads = 0;
+            expect(query(items[0])).toBe(true);
+            expect(reads).toBe(1);
+        });
+        it("should use the current scope members in a new query", () => {
+            const [other, ...context] = CSSselect.selectAll(
+                "i",
+                parseDocument("<i></i>".repeat(101)),
+            );
+            const query = CSSselect.compile(":scope", undefined, context);
+            for (let index = 0; index < 65; index++) query(other);
+
+            context[0] = other;
+            expect(CSSselect.compile(":scope", undefined, context)(other)).toBe(
+                true,
+            );
+        });
         it("should support pseudos led by a traversal (#111)", () => {
             const [dom] = parseDocument(
                 '<div><div class="foo">a</div><div class="bar">b</div></div>',
