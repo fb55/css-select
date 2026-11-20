@@ -1,0 +1,29 @@
+src/pseudo-selectors/filters.ts
+  s_9800fc8b301c4d::t_c41147d7907117 178-182,324-365
+test/api.ts
+  s_cd28b554de5614::t_6b8f51887516ae 73-175
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "126e757f67431f277d84fb88c4779d65ee1ad7a5",
+  "prompts": {},
+  "sessions": {
+    "s_9800fc8b301c4d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "260f941a-635e-42a2-bdfa-ad1d8e62f2c6",
+        "model": "claude-mythos-5-2"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_cd28b554de5614": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "dc794c5a-9248-4ea6-b523-de73b563a94e",
+        "model": "claude-mythos-5-2"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
