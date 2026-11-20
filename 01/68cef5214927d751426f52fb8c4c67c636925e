@@ -1,8 +1,10 @@
 test/pseudo-classes.ts
   s_3d08412e6ad751::t_667fbd9d9483d8 347,494,603
   s_3d08412e6ad751::t_4059ea25582d3f 1,192-210,325-345,348-362,477-493,495-602,604-611
+  s_94a39fb32a5c4c::t_c4986ead1d58aa 192-210,325-341,477-488,509,513-515,518,520,521-557,562,568-581,611
 src/pseudo-selectors/subselects.ts
   s_3d08412e6ad751::t_751b0f870f0019 2,4,84,95-148,157-262
+  s_94a39fb32a5c4c::t_656e5d7de8abe6 2,4,84,95-98,100-148,157-159,162-195,202-204,206,208-211,213-217,222-233,235-249,251-253,255-258,260-262
 ---
 {
   "schema_version": "authorship/3.0.0",
@@ -14,6 +16,14 @@ src/pseudo-selectors/subselects.ts
       "agent_id": {
         "tool": "claude",
         "id": "edeb9409-46a3-468e-9ee7-787e911b8ccb",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_94a39fb32a5c4c": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d4f01fdd-c5b4-4eb1-af57-dee55bbd66e2",
         "model": "claude-opus-5-5"
       },
       "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
