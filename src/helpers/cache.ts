@@ -13,27 +13,28 @@ import { getElementParent } from "./querying.js";
  * @param options Configuration object for cache behavior.
  * @param options.adapter Adapter implementation used for DOM access.
  * @param options.cacheResults Whether results should be memoized by input root.
- * @param isMatch Compiled matcher function to wrap with caching.
+ * @param isMatch Compiled matcher function to wrap with caching. It returns
+ * `undefined` for an element that does not match where its descendants can.
  */
 export function cacheParentResults<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
     { adapter, cacheResults }: InternalOptions<Node, ElementNode>,
-    isMatch: (element: ElementNode) => boolean,
+    isMatch: (element: ElementNode) => boolean | undefined,
 ): CompiledQuery<ElementNode> {
     if (cacheResults === false || typeof WeakMap === "undefined") {
-        return (element) => next(element) && isMatch(element);
+        return (element) => next(element) && isMatch(element) === true;
     }
 
     // Use a cache to avoid re-checking children of an element.
 
     // @ts-expect-error `Node` is not extending object
-    const resultCache = new WeakMap<Node, boolean>();
+    const resultCache = new WeakMap<Node, boolean | undefined>();
 
     function addResultToCache(element: ElementNode) {
         const isMatched = isMatch(element);
 
         resultCache.set(element, isMatched);
-        return isMatched;
+        return isMatched === true;
     }
 
     return function cachedMatcher(element) {
@@ -57,6 +58,6 @@ export function cacheParentResults<Node, ElementNode extends Node>(
             node = parent;
         } while (!resultCache.has(node));
 
-        return resultCache.get(node) ? addResultToCache(element) : false;
+        return resultCache.get(node) !== false && addResultToCache(element);
     };
 }

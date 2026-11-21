@@ -166,8 +166,15 @@ describe(":contains", () => {
             { xmlMode: true },
             ["a"],
         ],
+        [":icontains(σ)", "<a>Α<b>Σ</b></a>", { xmlMode: true }, ["a", "b"]],
+        [
+            ":icontains('\u{DC00}')",
+            "<a>\u{D801}<b>\u{DC00}</b></a>",
+            { xmlMode: true },
+            ["b"],
+        ],
     ])(
-        "should match %j in %j by `textContent`",
+        "should match %j in %j by each element's own text",
         (selector, markup, options, names) => {
             const dom = parseDocument(markup, options);
 
@@ -216,6 +223,29 @@ describe(":contains", () => {
             }
         },
     );
+
+    it("should take a σ search's result from an ancestor that does not match", () => {
+        let reads = 0;
+        const adapter: Adapter<AnyNode, Element> = {
+            ...DomUtils,
+            isTag,
+            getText(node) {
+                reads++;
+                return DomUtils.getText(node);
+            },
+        };
+
+        expect(
+            CSSselect.selectAll(
+                ":icontains(σα)",
+                parseDocument("<a>σ<b>x</b></a>"),
+                {
+                    adapter,
+                },
+            ),
+        ).toHaveLength(0);
+        expect(reads).toBe(1);
+    });
 });
 
 describe("unmatched", () => {
