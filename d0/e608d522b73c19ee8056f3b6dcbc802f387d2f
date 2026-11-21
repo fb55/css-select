@@ -1,0 +1,27 @@
+src/compile.ts
+  s_534567715d38c3::t_a549bfddc12fc5 124
+src/helpers/options.ts
+  s_534567715d38c3::t_56f48cef919127 8,16
+src/types.ts
+  s_534567715d38c3::t_e7cda93521c3c7 165-176
+test/api.ts
+  s_534567715d38c3::t_bf80093665a896 529-535
+test/pseudo-classes.ts
+  s_534567715d38c3::t_31fbbac1827f7d 802-869,884,898
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d0e608d522b73c19ee8056f3b6dcbc802f387d2f",
+  "prompts": {},
+  "sessions": {
+    "s_534567715d38c3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1815a854-6198-4e23-b140-11c431de75eb",
+        "model": "claude-mythos-5-2"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
