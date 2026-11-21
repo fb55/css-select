@@ -1,0 +1,29 @@
+src/pseudo-selectors/filters.ts
+  s_06d3fc4837a397::t_a1a2515c3e600a 216-217
+test/pseudo-classes.ts
+  s_534567715d38c3::t_0ed235775648bd 2,926-937
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "fd9392dd434f67cb9544bd4b089faf3ed65b7235",
+  "prompts": {},
+  "sessions": {
+    "s_06d3fc4837a397": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1fbf5-2fd0-7000-9e33-c60623fbe88c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_534567715d38c3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1815a854-6198-4e23-b140-11c431de75eb",
+        "model": "claude-mythos-5-2"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
