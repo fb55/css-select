@@ -1,0 +1,37 @@
+src/compile.ts
+  s_06d3fc4837a397::t_a38ee6f23c65fc 53
+src/helpers/options.ts
+  s_534567715d38c3::t_c6cc606522fbd2 2,18-19
+src/helpers/selectors.ts
+  s_534567715d38c3::t_e5e18f0bcb5348 12-27,187,193,234,243,247,259,261-268
+src/pseudo-selectors/subselects.ts
+  s_06d3fc4837a397::t_0b161a67fb72cb 33-34
+src/types.ts
+  s_06d3fc4837a397::t_02d18d54503c40 194-195
+test/api.ts
+  s_534567715d38c3::t_7997dd90cc8db4 2,20-31,451-501
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "9073c476d9e0221bbded669e6e23bab417788cb3",
+  "prompts": {},
+  "sessions": {
+    "s_06d3fc4837a397": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a1fbf5-2fd0-7000-9e33-c60623fbe88c",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_534567715d38c3": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1815a854-6198-4e23-b140-11c431de75eb",
+        "model": "claude-mythos-5-2"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
