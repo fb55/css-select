@@ -1,4 +1,4 @@
-import { type AnyNode, Element, isTag } from "domhandler";
+import { type AnyNode, Document, Element, isTag } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
 import * as CSSselect from "../src/index.js";
@@ -8,6 +8,25 @@ import { parseDOM } from "./tools/helper.js";
 const dom = parseDOM(
     "<div><p>In the end, it doesn't really Matter.</p><div>Indeed-that's a delicate matter.</div>",
 ) as Element[];
+
+/**
+ * Parse a document, keeping each template's content in a document below it,
+ * as the parse5 adapter does.
+ * @param html Markup to parse.
+ */
+function parseTemplates(html: string): Document {
+    const dom = parseDocument(html);
+
+    for (const template of DomUtils.getElementsByTagName("template", dom)) {
+        const content = new Document([]);
+
+        while (template.firstChild) {
+            DomUtils.appendChild(content, template.firstChild);
+        }
+        DomUtils.appendChild(template, content);
+    }
+    return dom;
+}
 
 // The previous pattern backtracked on long whitespace, taking minutes here.
 it("should reject a long whitespace nth argument without backtracking", () => {
@@ -118,6 +137,85 @@ describe(":icontains", () => {
             expect(matches).toHaveLength(0);
         });
     });
+});
+
+describe(":contains", () => {
+    it.each([":contains(a\\a b)", ":icontains(A\\a B)"])(
+        "%s uses the supplied adapter's text",
+        (selector) => {
+            const adapter: Adapter<AnyNode, Element> = { ...DomUtils, isTag };
+            const dom = parseDocument("<p>a<br>b</p>");
+
+            expect(CSSselect.selectOne(selector, dom, { adapter })).toBe(
+                dom.children[0],
+            );
+        },
+    );
+
+    it.each([
+        [":contains(ab)", "<p>a<br>b</p>", {}, ["p"]],
+        [
+            ":icontains(Z)",
+            "<a>z<c><br><d><b>z</b></d></br></c></a>",
+            { xmlMode: true },
+            ["a", "c", "br", "d", "b"],
+        ],
+        [
+            ":contains(needle)",
+            "<a><![CDATA[needle]]></a>",
+            { xmlMode: true },
+            ["a"],
+        ],
+    ])(
+        "should match %j in %j by `textContent`",
+        (selector, markup, options, names) => {
+            const dom = parseDocument(markup, options);
+
+            for (const shouldCacheResults of [true, false]) {
+                expect(
+                    CSSselect.selectAll<AnyNode, Element>(selector, dom, {
+                        ...options,
+                        cacheResults: shouldCacheResults,
+                    }).map((element) => element.name),
+                ).toStrictEqual(names);
+            }
+        },
+    );
+
+    it.each([
+        [
+            "<div><template><b>needle</b></template></div><p>needle</p>",
+            ["html", "body", "p"],
+            ["head", "body", "div", "p"],
+            ["div"],
+        ],
+        [
+            "<div><script>needle</script></div>",
+            ["html", "body", "div", "script"],
+            ["head", "body", "div", "script"],
+            [],
+        ],
+    ])(
+        "should match `textContent` without template content in %j",
+        (markup, contains, children, notContains) => {
+            const dom = parseTemplates(
+                `<html><head></head><body>${markup}</body></html>`,
+            );
+
+            for (const shouldCacheResults of [true, false]) {
+                const select = (selector: string) =>
+                    CSSselect.selectAll<AnyNode, Element>(selector, dom, {
+                        cacheResults: shouldCacheResults,
+                    }).map((element) => element.name);
+
+                expect(select(":contains(needle)")).toStrictEqual(contains);
+                expect(select(":contains(needle) > *")).toStrictEqual(children);
+                expect(select("div:not(:icontains(NEEDLE))")).toStrictEqual(
+                    notContains,
+                );
+            }
+        },
+    );
 });
 
 describe("unmatched", () => {
