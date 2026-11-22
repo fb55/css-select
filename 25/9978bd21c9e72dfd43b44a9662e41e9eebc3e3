@@ -1,0 +1,21 @@
+src/pseudo-selectors/filters.ts
+  s_aaf51ce92a6c50::t_c30d9555f94a79 7,10-22,184,186-188,191-212,215,217,219,228,231
+test/api.ts
+  s_aaf51ce92a6c50::t_734db00da26f89 150-186
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "259978bd21c9e72dfd43b44a9662e41e9eebc3e3",
+  "prompts": {},
+  "sessions": {
+    "s_aaf51ce92a6c50": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e47df699-0d67-4383-a7d4-36063e78971b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
