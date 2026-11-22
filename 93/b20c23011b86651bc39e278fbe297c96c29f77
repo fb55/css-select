@@ -1,0 +1,29 @@
+src/general.ts
+  s_d91c15b25425c0::t_8a4b9b6dee40d9 3,364,374,376-403,469-470,480
+src/helpers/cache.ts
+  s_d91c15b25425c0::t_f5edba741f5e70 4-25,42,45-58
+src/index.ts
+  s_d91c15b25425c0::t_fbb4d1400c4ea9 20-21,61-66,79-81,83,86-131,148-160,269-278
+src/types.ts
+  s_d91c15b25425c0::t_0c9e435398d46d 192
+test/api.ts
+  s_d91c15b25425c0::t_5f0b39d3249c9a 19-28,435-437,440-441
+test/pseudo-classes.ts
+  s_d91c15b25425c0::t_30c49ef53d1d07 251,278
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "93b20c23011b86651bc39e278fbe297c96c29f77",
+  "prompts": {},
+  "sessions": {
+    "s_d91c15b25425c0": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a20084-f2b8-71a2-8e27-9ad7da9b3667",
+        "model": "gpt-6.2-astra"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
