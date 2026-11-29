@@ -1,7 +1,7 @@
 test/pseudo-classes.ts
   s_59f62547c37e9d::t_b0397d477f87bc 3,436-554
 src/pseudo-selectors/filters.ts
-  s_59f62547c37e9d::t_3c975ef4813e14 7,166,178-186,188-196,198,200-203,209-211,213,223-245
+  s_59f62547c37e9d::t_3c975ef4813e14 7,166,178-186,182-186,188-196,198,200-203,209-211,213,223-245
 ---
 {
   "schema_version": "authorship/3.0.0",
