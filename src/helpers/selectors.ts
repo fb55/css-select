@@ -124,8 +124,8 @@ export function getQuality(token: InternalSelector): number {
         case SelectorType.Attribute: {
             return Math.floor(
                 getAttributeQuality(token) /
-                    // `ignoreCase` adds some overhead, half the result if applicable.
-                    (token.ignoreCase ? 2 : 1),
+                    // Halve for `i`; `quirks` (`#id`, `.class`) ignores case only in quirks mode.
+                    (token.ignoreCase === true ? 2 : 1),
             );
         }
         case SelectorType.Pseudo: {
