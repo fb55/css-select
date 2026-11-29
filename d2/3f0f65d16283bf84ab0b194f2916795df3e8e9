@@ -1,0 +1,38 @@
+src/general.ts
+  s_c2318a14e915de::t_b198d7b0bdb658 109,111-112,115-126,129
+test/descendant-cache.ts
+  s_2dbfb645b501de::t_a247d6487cff0d 1-3,8-10,94-110,112-114,116-124
+  s_59f62547c37e9d::t_39c9388c9fa0b8 115
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d23f0f65d16283bf84ab0b194f2916795df3e8e9",
+  "prompts": {},
+  "sessions": {
+    "s_2dbfb645b501de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "c600d5f2-359c-44ac-a505-b863437cb1a3",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_59f62547c37e9d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1015bcd8-2bc3-4b71-a634-21a6bbd11825",
+        "model": "unknown"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_c2318a14e915de": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "44319f54-96b3-4c8d-aaec-f56eac44aeb8",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
