@@ -1,0 +1,19 @@
+test/descendant-cache.ts
+  s_59f62547c37e9d::t_ae89a61c1dc579 115,118,122
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7cc73b4b3982c2a6323681d17c3d724b000cfb1f",
+  "prompts": {},
+  "sessions": {
+    "s_59f62547c37e9d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1015bcd8-2bc3-4b71-a634-21a6bbd11825",
+        "model": "unknown"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
