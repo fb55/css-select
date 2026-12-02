@@ -1,0 +1,19 @@
+test/pseudo-classes.ts
+  s_9b132c56db71d1::t_a01fad01b4a4f5 240-241
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "a21721b4eb9ed73db4cb8d31408b1a34c967706b",
+  "prompts": {},
+  "sessions": {
+    "s_9b132c56db71d1": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "b32ef433-e030-4b08-9365-5366407bd5af",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
