@@ -153,7 +153,11 @@ All options are optional.
   sometimes greatly improving querying performance. Disable this if your
   document can change in between queries with the same compiled selector.
   Default: `true`.
-- `pseudos`: A map of pseudo-class names to functions or strings.
+- `pseudos`: A map of pseudo-class names to functions or strings. Functions
+  must have no side effects and return the same answer for the same element
+  and arguments during a query, and across queries with the same compiled
+  selector while `cacheResults` is on: css-select may skip calls whose answer
+  it already knows.
 
 #### Custom Adapters
 
