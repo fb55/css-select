@@ -65,11 +65,13 @@ function absolutize<Node, ElementNode extends Node>(
  * @param token Selector token(s) to compile.
  * @param options Options that control this operation.
  * @param compilationContext Compilation context for relative selector handling.
+ * @param isHasSubselector Whether this is the outer selector of a :has pseudo.
  */
 export function compileToken<Node, ElementNode extends Node>(
     token: InternalSelector[][],
     options: InternalOptions<Node, ElementNode>,
     compilationContext?: Node[] | Node,
+    isHasSubselector = false,
 ): CompiledQuery<ElementNode> {
     for (const rules of token) {
         sortRules(rules);
@@ -90,7 +92,7 @@ export function compileToken<Node, ElementNode extends Node>(
         absolutize(token, options, finalContext);
     } else if (token.some((t) => t.length > 0 && isTraversal(t[0]))) {
         throw new Error(
-            "Relative selectors are not allowed when the `relativeSelector` option is disabled",
+            "Relative selectors are not allowed when the `relativeSelector` option is disabled, or in nested selectors unless `relativeSubselectors` is enabled",
         );
     }
 
@@ -105,6 +107,8 @@ export function compileToken<Node, ElementNode extends Node>(
                 // Ignore
             } else if (
                 isArrayContext &&
+                // Only the anchor the outer :has selector adds is excluded.
+                !(isHasSubselector && first === SCOPE_TOKEN) &&
                 second.type === SelectorType.Descendant
             ) {
                 rules[1] = FLEXIBLE_DESCENDANT_TOKEN;
@@ -118,6 +122,7 @@ export function compileToken<Node, ElementNode extends Node>(
 
         let next = rootFunction;
         let hasExpensiveSubselector = false;
+        const hasScope = rules.some(hasScopePseudo);
 
         for (const rule of rules) {
             next = compileGeneralSelector(
@@ -127,6 +132,7 @@ export function compileToken<Node, ElementNode extends Node>(
                 finalContext,
                 compileToken,
                 hasExpensiveSubselector,
+                hasScope,
             );
 
             const quality = getQuality(rule);

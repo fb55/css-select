@@ -149,6 +149,11 @@ All options are optional.
   `false`, selectors won't be
   [absolutized](http://www.w3.org/TR/selectors4/#absolutizing) and selectors can
   test for parent elements outside of the `context`.
+- `relativeSubselectors`: By default, selectors nested in `:is()`, `:where()`,
+  `:not()` and `:nth-child(… of S)` are matched against the whole document, as
+  in browsers. If enabled, nested selectors within a relative selector
+  (including the argument of `:has()`) are relative too, and can start with a
+  traversal (eg. `:is(> p)`). Default: `false`.
 - `cacheResults`: Allow css-select to cache results for some selectors,
   sometimes greatly improving querying performance. Disable this if your
   document can change in between queries with the same compiled selector.

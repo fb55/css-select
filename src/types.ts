@@ -167,6 +167,18 @@ export interface Options<Node, ElementNode extends Node> {
      */
     relativeSelector?: boolean;
     /**
+     * Indicates whether selectors nested in `:is()`, `:where()`, `:matches()`,
+     * `:not()` and `:nth-child(… of S)` are relative selectors too.
+     *
+     * By default, nested selectors are absolute, as in browsers: they are
+     * matched against the whole document, not only inside the context or the
+     * element `:has()` is checking. If enabled, nested selectors within a
+     * relative selector (including the argument of `:has()`) are relative as
+     * well, and can start with a traversal (eg. `:is(> p)`).
+     * @default false
+     */
+    relativeSubselectors?: boolean;
+    /**
      * Allow css-select to cache results for some selectors, sometimes greatly
      * improving querying performance. Disable this if your document can
      * change in between queries with the same compiled selector.
@@ -208,4 +220,5 @@ export type CompileToken<Node, ElementNode extends Node> = (
     token: InternalSelector[][],
     options: InternalOptions<Node, ElementNode>,
     context?: Node[] | Node,
+    isHasSubselector?: boolean,
 ) => CompiledQuery<ElementNode>;

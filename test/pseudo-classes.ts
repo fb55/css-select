@@ -181,6 +181,223 @@ describe(":empty", () => {
 });
 
 describe(":has", () => {
+    const preceding = '<div class="p" id="target"></div>';
+
+    it.each([true, false])(
+        "should check relative nested selectors against each :has anchor (cacheResults: %s)",
+        (cacheResults) => {
+            const dom = parseDocument(
+                '<div id="outer"><main><div id="inner"><p></p></div></main></div>',
+            );
+            const options = { cacheResults, relativeSubselectors: true };
+
+            for (const selector of [
+                "div:has(:is(> p))",
+                "div:has(:nth-child(1 of > p))",
+            ]) {
+                expect(
+                    CSSselect.selectAll<AnyNode, Element>(
+                        selector,
+                        dom,
+                        options,
+                    ).map((element) => element.attribs["id"]),
+                ).toStrictEqual(["inner"]);
+            }
+        },
+    );
+
+    it.each([true, false])(
+        "should not reuse an ancestor's result if a relative nested selector has a combinator (cacheResults: %s)",
+        (cacheResults) => {
+            // `.x` is the outer `div`, so `.y` elements are `.x .y` only for it.
+            const dom = parseDocument(
+                '<div class="x y"><div id="inner" class="y"><span class="y"><i></i></span></div></div>',
+            );
+            const options = {
+                cacheResults,
+                relativeSubselectors: true,
+                pseudos: { blocked: ".x .y" },
+            };
+
+            for (const selector of [
+                "div:has(:not(:is(.x .y)) > i)",
+                "div:has(:not(:blocked) > i)",
+                "div:has(:not(:is(.x .y)) i)",
+                "div:has(:not(:blocked) i)",
+            ]) {
+                expect(
+                    CSSselect.selectAll<AnyNode, Element>(
+                        selector,
+                        dom,
+                        options,
+                    ).map((element) => element.attribs["id"]),
+                ).toStrictEqual(["inner"]);
+            }
+        },
+    );
+
+    it("should reuse an ancestor's result if only a nested :has() has a combinator", () => {
+        const dom = parseDocument(
+            "<div><div><div><span><b></b></span></div></div></div>",
+        );
+        let calls = 0;
+        const options = {
+            relativeSubselectors: true,
+            pseudos: { seen: () => ++calls > 0 },
+        };
+
+        expect(
+            CSSselect.selectAll("div:has(span:seen:has(> a))", dom, options),
+        ).toHaveLength(0);
+        expect(calls).toBe(1);
+    });
+
+    it("should not parse the argument of a user-defined :nth-child", () => {
+        const dom = parseDocument("<div><p></p></div>");
+        const options = {
+            relativeSubselectors: true,
+            pseudos: {
+                "nth-child": (element: Element, argument?: string | null) =>
+                    element.name === "p" && argument === "1 of 50%",
+            },
+        };
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(
+                "div:has(:nth-child(1 of 50%))",
+                dom,
+                options,
+            ),
+        ).toHaveLength(1);
+    });
+
+    it.each([
+        {
+            selector: ".p:has(+ .a:not(.b))",
+            html: `${preceding}<div class="a b"></div>`,
+            options: {},
+            expected: false,
+        },
+        {
+            selector: ".p:has(+ :is(.a))",
+            html: `${preceding}<div class="a"></div>`,
+            options: {},
+            expected: true,
+        },
+        {
+            selector: ".p:has(+ :is(.a))",
+            html: `${preceding}<div class="a"></div>`,
+            options: { relativeSubselectors: true },
+            expected: false,
+        },
+        {
+            selector: ".p:has(+ :nth-child(2 of .a))",
+            html: `<i class="a"></i>${preceding}<i class="a"></i>`,
+            options: {},
+            expected: true,
+        },
+        {
+            selector: ".p:has(:is(> .a))",
+            html: '<div><div class="p" id="target"><b class="a"></b></div></div>',
+            options: { relativeSubselectors: true },
+            expected: true,
+        },
+        {
+            selector: ".p:has(> .a:is(.x .a))",
+            html: '<section class="x"><div class="p" id="target"><b class="a"></b></div></section>',
+            options: {},
+            expected: true,
+        },
+        {
+            selector: ".p:has(:is(.x .a))",
+            html: '<section class="x"><div class="p" id="target"><b class="a"></b></div></section>',
+            options: { relativeSubselectors: true },
+            expected: false,
+        },
+    ])(
+        "should match selectors nested in $selector with $options",
+        ({ selector, html, options, expected }) => {
+            const document = parseDocument(html);
+            const [target] = CSSselect.selectAll<AnyNode, Element>(
+                "#target",
+                document,
+            );
+
+            for (const isRelativeSelector of [true, false]) {
+                expect(
+                    CSSselect.is(target, selector, {
+                        ...options,
+                        relativeSelector: isRelativeSelector,
+                    }),
+                ).toBe(expected);
+            }
+        },
+    );
+
+    it.each([true, false])(
+        "should not match the :has anchor with the first compound of its argument, unless :scope is explicit (cacheResults: %s)",
+        (cacheResults) => {
+            const [outer] = parseDocument(
+                '<div class="c"><span class="b c"><input disabled></span></div>',
+            ).children as Element[];
+            const anchor = outer.children[0] as Element;
+
+            for (const isRelative of [false, true]) {
+                const options = {
+                    cacheResults,
+                    relativeSubselectors: isRelative,
+                };
+                const selector = ":has(:is(.c .b) :disabled)";
+                expect(CSSselect.is(outer, selector, options)).toBe(true);
+                expect(CSSselect.is(anchor, selector, options)).toBe(false);
+                // An explicit :scope keeps its inclusive descendant step.
+                expect(
+                    CSSselect.is(anchor, ":has(:scope .c :disabled)", options),
+                ).toBe(true);
+            }
+        },
+    );
+
+    it("should not reuse descendant results across :has anchors", () => {
+        const dom = parseDocument(
+            '<div class="a" id="outer"><div class="a" id="inner">x<b class="b"></b></div></div>',
+        );
+
+        for (const isRelative of [false, true]) {
+            expect(
+                CSSselect.selectAll<AnyNode, Element>(
+                    ".a:has(.a:contains(x) .b)",
+                    dom,
+                    { relativeSubselectors: isRelative },
+                ).map((element) => element.attribs["id"]),
+            ).toStrictEqual(["outer"]);
+        }
+    });
+
+    it("should keep descendant results of nested selectors across :has anchors", () => {
+        const depth = 50;
+        const dom = parseDocument(
+            `${'<div class="x y">'.repeat(depth)}<i class="y">t</i>${"</div>".repeat(depth)}`,
+        );
+        let calls = 0;
+        const adapter: Adapter<AnyNode, Element> = {
+            ...DomUtils,
+            isTag,
+            getParent(node) {
+                calls++;
+                return DomUtils.getParent(node);
+            },
+        };
+
+        expect(
+            CSSselect.selectAll("div:has(> .y:is(.x:contains(zzz) .y))", dom, {
+                adapter,
+            }),
+        ).toHaveLength(0);
+        // `.x:contains(zzz)` does not depend on the anchor.
+        expect(calls).toBeLessThan(2 * depth * depth);
+    });
+
     it("should cache :has if applicable", () => {
         const dom = parseDocument(`
             <div>
@@ -195,7 +412,7 @@ describe(":has", () => {
 
         expect(
             CSSselect.selectAll<AnyNode, Element>(compiled, dom),
-        ).toHaveLength(2);
+        ).toHaveLength(1);
 
         (
             ((dom.childNodes[1] as Element).childNodes[1] as Element)
@@ -209,7 +426,7 @@ describe(":has", () => {
         // But as we have cached the results in `compiled`, we should succeed here.
         expect(
             CSSselect.selectAll<AnyNode, Element>(compiled, dom),
-        ).toHaveLength(2);
+        ).toHaveLength(1);
     });
 });
 
