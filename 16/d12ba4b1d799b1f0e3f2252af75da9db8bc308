@@ -1,0 +1,61 @@
+src/pseudo-selectors/filters.ts
+  s_b7cb06886d6941::t_64b119349d0e02 35
+test/api.ts
+  s_b7cb06886d6941::t_c34c7cdb481dfe 306-312
+test/pseudo-classes.ts
+  s_b7cb06886d6941::t_093a6add72dc7d 185-208,268,272,278,282-285,290,294-296,300-302,306-308,311-313,320,322-325
+  s_b010434bb42977::t_06298644d25478 209-232,234,236,238-239,241,247,251-252,257,266
+  s_3451fa5bbf3f54::t_bf532fff04ed12 233,235,237,240,242-246,248-250,253-256,258-265,267
+src/types.ts
+  s_b7cb06886d6941::t_37946eb35631aa 165-176
+src/helpers/options.ts
+  s_b7cb06886d6941::t_7a3198ffd0df54 8,16
+src/pseudo-selectors/subselects.ts
+  s_3451fa5bbf3f54::t_db2f42f1f6d8e5 147
+  s_b7cb06886d6941::t_01d26b46604930 2,8-9,27-29,31-32,35-39,42-53,57-89,136,138-145
+  s_6964f3a94da4a9::t_0b57d88c06076a 155-164,173-180,183-185
+src/compile.ts
+  s_b7cb06886d6941::t_8e142705dda5c9 89,93
+README.md
+  s_6964f3a94da4a9::t_3c4ba6f13357cf 152-156
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "16d12ba4b1d799b1f0e3f2252af75da9db8bc308",
+  "prompts": {},
+  "sessions": {
+    "s_3451fa5bbf3f54": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "91de9af7-183c-4ec8-aee5-dd882a23928b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_6964f3a94da4a9": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "5d1e08f3-45fa-45d2-b633-dd9b92384637",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    },
+    "s_b010434bb42977": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "d82da81d-8816-4409-adb9-3322a07192ee",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": null
+    },
+    "s_b7cb06886d6941": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "69e11926-4b54-4a82-a79b-79f84f45947d",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
