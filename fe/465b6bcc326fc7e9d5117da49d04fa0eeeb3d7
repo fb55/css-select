@@ -1,14 +1,18 @@
 src/compile.ts
   s_32efbd76c96a10::t_619ca4244e6132 68,74,110-111
+  s_b7ebb4d3c266ca::t_8742c8a6fe48b0 68,74,110-111
 src/types.ts
   s_32efbd76c96a10::t_619ca4244e6132 219
+  s_b7ebb4d3c266ca::t_4526c60cc276e5 219
 test/pseudo-classes.ts
   s_32efbd76c96a10::t_5d64503cdc8ce4 231,233-238,244-246,251-254
-  s_b7ebb4d3c266ca::t_7965ebdb485079 232,247-250
+  s_b7ebb4d3c266ca::t_7965ebdb485079 232,232-250,247-250
   s_32efbd76c96a10::t_ad8c62b0af8bd9 269,283
   s_32efbd76c96a10::t_04299bea93a682 239-243
+  s_b7ebb4d3c266ca::t_4d42fbaba3aad6 231,251-254,269,283
 src/pseudo-selectors/subselects.ts
   s_32efbd76c96a10::t_619ca4244e6132 90
+  s_b7ebb4d3c266ca::t_fc20eb9f264dd1 90
 ---
 {
   "schema_version": "authorship/3.0.0",
