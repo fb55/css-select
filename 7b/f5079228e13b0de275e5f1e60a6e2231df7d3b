@@ -1,0 +1,35 @@
+src/types.ts
+  s_851ebeeb803ef5::t_30fddf160cd3bb 166-176
+  s_851ebeeb803ef5::t_6376c796fd280d 165
+test/api.ts
+  s_851ebeeb803ef5::t_30fddf160cd3bb 306-312
+test/pseudo-classes.ts
+  s_851ebeeb803ef5::t_30fddf160cd3bb 185-208,221,236-272,276,282,286-289,294,298-300,304-306,310-312,315-317,324,326-329
+  s_851ebeeb803ef5::t_e07ab391fb8051 209-220,222-235
+src/pseudo-selectors/subselects.ts
+  s_851ebeeb803ef5::t_30fddf160cd3bb 2,8-9,27-29,31-32,35-39,42-53,57-89,136,138-145,147,155-164,173-180,183-185
+src/compile.ts
+  s_851ebeeb803ef5::t_30fddf160cd3bb 89,93
+README.md
+  s_851ebeeb803ef5::t_30fddf160cd3bb 152-156
+src/pseudo-selectors/filters.ts
+  s_851ebeeb803ef5::t_30fddf160cd3bb 35
+src/helpers/options.ts
+  s_851ebeeb803ef5::t_30fddf160cd3bb 8,16
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "7bf5079228e13b0de275e5f1e60a6e2231df7d3b",
+  "prompts": {},
+  "sessions": {
+    "s_851ebeeb803ef5": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "ac6a5663-20ad-4d79-a498-d0560f53920e",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
