@@ -460,6 +460,74 @@ describe("API", () => {
                 "shouldTestNextSiblings",
             );
         });
+
+        it("should validate later alternatives after a universal selector", () => {
+            expect(() => CSSselect.compile("*, :unmatched(foo)")).toThrow(
+                "Unknown pseudo-class :unmatched",
+            );
+        });
+
+        it("should expand next siblings when a universal selector shares a list with a sibling combinator", () => {
+            const document = parseDocument("<p>1</p><p>2</p>");
+            const [first, second] = document.children as Element[];
+
+            expect(CSSselect.selectAll("*, :scope + p", first)).toStrictEqual([
+                first,
+                second,
+            ]);
+            expect(CSSselect.selectAll(":scope + p, *", first)).toStrictEqual([
+                first,
+                second,
+            ]);
+            expect(CSSselect.selectAll("*", first)).toStrictEqual([]);
+            // A sibling alternative compiled to `falseFunc` adds no flag to a list that matches every element.
+            expect(
+                CSSselect.selectAll("*, :scope + :not(*)", first),
+            ).toStrictEqual([]);
+            // This `:has()` argument doesn't match every element, so it needs the original flag.
+            expect(
+                CSSselect.selectAll(
+                    ":has(:is(:scope) + p, + :not(*))",
+                    document,
+                ),
+            ).toStrictEqual([first]);
+
+            const compiled = CSSselect.compile(
+                "*, :scope + p",
+                undefined,
+                first,
+            );
+            expect(CSSselect.selectAll(compiled, first)).toStrictEqual([
+                first,
+                second,
+            ]);
+
+            const rootFunction = Object.freeze(
+                (element: Element) => element === second,
+            );
+            expect(
+                CSSselect.selectAll("*, :scope + p", first, {
+                    rootFunc: rootFunction,
+                }),
+            ).toStrictEqual([second]);
+        });
+
+        it("should preserve predicate identity in nested selector lists", () => {
+            const document = parseDocument("<div><p></p></div>");
+            const [div] = document.children as Element[];
+            function isDiv(element: AnyNode): boolean {
+                return element === div;
+            }
+
+            expect(
+                CSSselect.selectAll("div > p, :is(*, :scope + p)", document, {
+                    rootFunc: isDiv,
+                }),
+            ).toStrictEqual([div]);
+            expect(CSSselect._compileUnsafe("p:not(*, :scope + p)")).toBe(
+                boolbase.falseFunc,
+            );
+        });
     });
 
     describe(":matches", () => {
