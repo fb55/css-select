@@ -1,0 +1,45 @@
+src/helpers/selectors.ts
+  s_6ecf60f0b9ec8f::t_5e931a7c8a7d9d 11-15
+src/pseudo-selectors/index.ts
+  s_6ecf60f0b9ec8f::t_0715011f9173f4 17,31,39,86-87,114,122
+  s_6ecf60f0b9ec8f::t_75324de26d3b85 48-55,73-80
+  s_6ecf60f0b9ec8f::t_031c8714c512da 92-107
+  s_6ecf60f0b9ec8f::t_3015800bb91a4d 123
+test/api.ts
+  s_6ecf60f0b9ec8f::t_ecee36d15de892 109-121,183-187
+  s_6ecf60f0b9ec8f::t_e31fd7593b8d3c 188
+src/compile.ts
+  s_6ecf60f0b9ec8f::t_031c8714c512da 72,113
+  s_6ecf60f0b9ec8f::t_5e931a7c8a7d9d 10,135,142
+  s_6ecf60f0b9ec8f::t_89ddb9d381e715 3,74-112,114-128,167-176,183-184,233-247
+  s_6ecf60f0b9ec8f::t_522c0ec79c041f 64-71
+  s_6ecf60f0b9ec8f::t_f0add80fb1a832 73
+src/pseudo-selectors/filters.ts
+  s_6ecf60f0b9ec8f::t_75324de26d3b85 7,45,52-59,80-81,230-237,244
+  s_6ecf60f0b9ec8f::t_648774eb286444 245
+src/attributes.ts
+  s_6ecf60f0b9ec8f::t_0715011f9173f4 3,91,148,154,174,183,203,212,228,235
+src/general.ts
+  s_6ecf60f0b9ec8f::t_89ddb9d381e715 4,66,237-305
+  s_6ecf60f0b9ec8f::t_0715011f9173f4 1
+  s_6ecf60f0b9ec8f::t_c9e5accc847466 306
+src/pseudo-selectors/subselects.ts
+  s_6ecf60f0b9ec8f::t_75324de26d3b85 6-10,24,95-102,109-111,127,138-140,148,170
+  s_6ecf60f0b9ec8f::t_3d0841bf0ba2d0 171
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "994acdb46700900942b8dce1990ad825a4020906",
+  "prompts": {},
+  "sessions": {
+    "s_6ecf60f0b9ec8f": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a23c1d-0e61-7e63-a77d-bbe6a52ff471",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "Felix Boehm <188768+fb55@users.noreply.github.com>"
+    }
+  }
+}
