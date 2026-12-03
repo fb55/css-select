@@ -174,7 +174,9 @@ export function compileToken<Node, ElementNode extends Node>(
                   };
     }
 
-    query.shouldTestNextSiblings = shouldTestNextSiblings;
+    if (query !== boolbase.falseFunc) {
+        query.shouldTestNextSiblings = shouldTestNextSiblings;
+    }
 
     return query;
 }

@@ -87,6 +87,25 @@ function getNestedSelector<Node, ElementNode extends Node>(
     return ofMatch ? parse(ofMatch[2].trim()) : [];
 }
 
+/**
+ * Check if a `:has()` argument starts with `+` or `~` (or `:scope +`,
+ * `:scope ~`): the selectors `compileToken` marks with
+ * `shouldTestNextSiblings`, which search the element's next siblings too.
+ * @param selector - The selector to check.
+ * @returns Whether the selector tests the element's next siblings.
+ */
+function isNextSiblingSelector(selector: Selector[]): boolean {
+    const first = selector.at(0);
+    const combinator =
+        first?.type === SelectorType.Pseudo && first.name === "scope"
+            ? selector.at(1)
+            : first;
+    return (
+        combinator?.type === SelectorType.Adjacent ||
+        combinator?.type === SelectorType.Sibling
+    );
+}
+
 const is: Subselect = (next, token, options, context, compileToken) => {
     const compiledToken = compileToken(token, copyOptions(options), context);
 
@@ -142,54 +161,97 @@ export const subselects: Record<string, Subselect> = {
                 ? // Used as a placeholder. Will be replaced with the actual element.
                   [PLACEHOLDER_ELEMENT as unknown as ElementNode]
                 : undefined;
+        // A sibling selector in the list keeps both groups uncached.
         const shouldSkipCache = isContextDependent(subselect, options);
 
-        const compiled = compileToken(subselect, copiedOptions, context, true);
+        /**
+         * Match elements that pass `hasNext` and have a node matching one of
+         * `selectors` among their children (and, for sibling selectors, their
+         * next siblings).
+         * @param hasNext - Matcher to run before searching.
+         * @param selectors - Selectors that all search the same nodes.
+         * @returns The compiled matcher.
+         */
+        function compileHas(
+            hasNext: CompiledQuery<ElementNode>,
+            selectors: Selector[][],
+        ): CompiledQuery<ElementNode> {
+            const compiled = compileToken(
+                selectors,
+                copiedOptions,
+                context,
+                true,
+            );
 
-        if (compiled === boolbase.falseFunc) {
-            return boolbase.falseFunc;
-        }
+            if (compiled === boolbase.falseFunc) {
+                return boolbase.falseFunc;
+            }
 
-        // If `compiled` is `trueFunc`, we can skip this.
-        if (context && compiled !== boolbase.trueFunc) {
-            const hasOneFrom = (element: ElementNode, elements: Node[]) => {
-                context[0] = element;
-                try {
-                    return findOne(compiled, elements, options) !== null;
-                } finally {
-                    // Don't keep the last checked element's document alive.
-                    context[0] = PLACEHOLDER_ELEMENT as unknown as ElementNode;
-                }
-            };
+            // If `compiled` is `trueFunc`, we can skip this.
+            if (context && compiled !== boolbase.trueFunc) {
+                const hasOneFrom = (element: ElementNode, elements: Node[]) => {
+                    context[0] = element;
+                    try {
+                        return findOne(compiled, elements, options) !== null;
+                    } finally {
+                        // Don't keep the last checked element's document alive.
+                        context[0] =
+                            PLACEHOLDER_ELEMENT as unknown as ElementNode;
+                    }
+                };
+
+                return shouldSkipCache
+                    ? (element) => {
+                          if (!hasNext(element)) {
+                              return false;
+                          }
+
+                          const childs = adapter.getChildren(element);
+
+                          return hasOneFrom(
+                              element,
+                              compiled.shouldTestNextSiblings
+                                  ? [
+                                        ...childs,
+                                        ...getNextSiblings(element, adapter),
+                                    ]
+                                  : childs,
+                          );
+                      }
+                    : cacheParentResults(hasNext, options, (element) =>
+                          hasOneFrom(element, adapter.getChildren(element)),
+                      );
+            }
+
+            function hasOne(element: ElementNode) {
+                return (
+                    findOne(compiled, adapter.getChildren(element), options) !==
+                    null
+                );
+            }
 
             return shouldSkipCache
-                ? (element) => {
-                      if (!next(element)) {
-                          return false;
-                      }
-
-                      const childs = adapter.getChildren(element);
-
-                      return hasOneFrom(
-                          element,
-                          compiled.shouldTestNextSiblings
-                              ? [
-                                    ...childs,
-                                    ...getNextSiblings(element, adapter),
-                                ]
-                              : childs,
-                      );
-                  }
-                : cacheParentResults(next, options, (element) =>
-                      hasOneFrom(element, adapter.getChildren(element)),
-                  );
+                ? (element) => hasNext(element) && hasOne(element)
+                : cacheParentResults(hasNext, options, hasOne);
         }
 
-        const hasOne = (element: ElementNode) =>
-            findOne(compiled, adapter.getChildren(element), options) !== null;
+        const siblingSelectors = subselect.filter(isNextSiblingSelector);
 
-        return shouldSkipCache
-            ? (element) => next(element) && hasOne(element)
-            : cacheParentResults(next, options, hasOne);
+        if (
+            siblingSelectors.length === 0 ||
+            siblingSelectors.length === subselect.length
+        ) {
+            return compileHas(next, subselect);
+        }
+
+        // In a mixed list, only the sibling selectors search the next siblings.
+        const hasChild = compileHas(
+            boolbase.trueFunc,
+            subselect.filter((selector) => !isNextSiblingSelector(selector)),
+        );
+        const hasSibling = compileHas(boolbase.trueFunc, siblingSelectors);
+
+        return (element) =>
+            next(element) && (hasChild(element) || hasSibling(element));
     },
 };
