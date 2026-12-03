@@ -124,8 +124,16 @@ export function prepareContext<Node, ElementNode extends Node>(
     /*
      * Add siblings if the query requires them.
      * See https://github.com/fb55/css-select/pull/43#issuecomment-225414692
+     * A non-element root, such as a document, is skipped by the search, so
+     * its children are searched, followed by its next siblings.
      */
     if (shouldTestNextSiblings) {
+        if (!(Array.isArray(elements) || adapter.isTag(elements))) {
+            return [
+                ...adapter.getChildren(elements),
+                ...getNextSiblings(elements, adapter),
+            ];
+        }
         elements = appendNextSiblings(elements, adapter);
     }
 

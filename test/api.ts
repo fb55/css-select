@@ -83,6 +83,19 @@ describe("API", () => {
             ).toHaveLength(2);
         });
 
+        it("should search a non-element root's children and next siblings when a selector tests next siblings", () => {
+            const document = parseDocument("<p>1</p><p>2</p>");
+            expect(
+                CSSselect.selectAll("p, :scope + p", document),
+            ).toStrictEqual(document.children);
+
+            const [first, text, second] =
+                parseDocument("<p></p>text<p></p>").children;
+            expect(
+                CSSselect.selectAll(":scope + p", text, { context: first }),
+            ).toStrictEqual([second]);
+        });
+
         it("should support scoped selections relative to the root (#709)", () => {
             const document = parseDocument(`
                 <div class="parent">
