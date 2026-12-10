@@ -2,10 +2,13 @@
  * Only text controls can be made read-only, since for other controls (such
  * as checkboxes and buttons) there is no useful distinction between being
  * read-only and being disabled.
+ *
+ * A missing or invalid `type` is the Text state, so this excludes the types
+ * that `readonly` does not apply to instead of listing the ones it does.
  * @see {@link https://html.spec.whatwg.org/multipage/input.html#attr-input-readonly}
  */
 const textControl =
-    "input:is([type=text i],[type=search i],[type=url i],[type=tel i],[type=email i],[type=password i],[type=date i],[type=month i],[type=week i],[type=time i],[type=datetime-local i],[type=number i])";
+    "input:not([type=hidden i],[type=range i],[type=color i],[type=checkbox i],[type=radio i],[type=file i],[type=submit i],[type=image i],[type=reset i],[type=button i])";
 
 /**
  * Aliases are pseudos that are expressed as selectors.
@@ -31,8 +34,9 @@ export const aliases: Record<string, string> = {
     required: ":is(input, select, textarea)[required]",
     optional: ":is(input, select, textarea):not([required])",
 
-    "read-only": `[readonly]:is(textarea, ${textControl})`,
-    "read-write": `:not([readonly]):is(textarea, ${textControl})`,
+    // https://html.spec.whatwg.org/multipage/semantics-other.html#selector-read-write
+    "read-only": `:is([readonly], :disabled):is(textarea, ${textControl})`,
+    "read-write": `:not([readonly], :disabled):is(textarea, ${textControl})`,
 
     // JQuery extensions
 
