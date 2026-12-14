@@ -117,6 +117,9 @@ export function getQuality(token: InternalSelector): number {
                       : 2
                 : 3;
         }
+        case "_hasAnchor": {
+            return 3;
+        }
         default: {
             return -1;
         }
