@@ -746,7 +746,7 @@ describe(":has", () => {
                             parsed,
                             dom,
                             options,
-                        ).map((element) => element.attribs.id),
+                        ).map((element) => element.attribs["id"]),
                     ).toStrictEqual([id]);
                 }
             }
