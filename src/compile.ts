@@ -87,17 +87,20 @@ function absolutize<Node, ElementNode extends Node>(
 
 /**
  * Compile a parsed selector token into an executable query function.
- * @param token Selector token(s) to compile.
+ * @param selector Selector token(s) to compile. Not modified.
  * @param options Options that control this operation.
  * @param compilationContext Compilation context for relative selector handling.
  * @param isHasSubselector Whether this is the outer selector of a :has pseudo.
  */
 export function compileToken<Node, ElementNode extends Node>(
-    token: InternalSelector[][],
+    selector: InternalSelector[][],
     options: InternalOptions<Node, ElementNode>,
     compilationContext?: Node[] | Node,
     isHasSubselector = false,
 ): CompiledQuery<ElementNode> {
+    // Work on a copy, so that a parsed selector can be compiled again.
+    const token = selector.map((rules) => [...rules]);
+
     for (const rules of token) {
         sortRules(rules);
     }

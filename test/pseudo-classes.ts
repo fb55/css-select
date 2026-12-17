@@ -1,3 +1,4 @@
+import { parse } from "css-what";
 import { type AnyNode, Document, Element, isTag } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
@@ -723,6 +724,33 @@ describe(":has", () => {
         expect(
             CSSselect.selectAll<AnyNode, Element>(compiled, dom),
         ).toHaveLength(1);
+    });
+
+    it("should not change the result when a parsed selector is reused", () => {
+        const dom = parseDocument(
+            '<div id="child"><span></span></div><div id="next"></div><p></p>',
+        );
+
+        for (const [selector, id] of [
+            ["div:has(> span)", "child"],
+            ["div:has(+ p)", "next"],
+            ["div:has(span)", "child"],
+        ]) {
+            for (const isRelative of [false, true]) {
+                const options = { relativeSubselectors: isRelative };
+                const parsed = parse(selector);
+
+                for (let run = 0; run < 3; run++) {
+                    expect(
+                        CSSselect.selectAll<AnyNode, Element>(
+                            parsed,
+                            dom,
+                            options,
+                        ).map((element) => element.attribs.id),
+                    ).toStrictEqual([id]);
+                }
+            }
+        }
     });
 });
 
