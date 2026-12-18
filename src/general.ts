@@ -1,3 +1,4 @@
+import * as boolbase from "boolbase";
 import { SelectorType } from "css-what";
 import { attributeRules } from "./attributes.js";
 import { getElementParent } from "./helpers/querying.js";
@@ -21,7 +22,6 @@ import type {
  * @param context Context nodes used to scope selector matching.
  * @param compileToken Function used to compile nested selector tokens.
  * @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
- * @param hasScope Whether the selector contains `:scope`.
  */
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -30,7 +30,6 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
     context: Node[] | undefined,
     compileToken: CompileToken<Node, ElementNode>,
     hasExpensiveSubselector: boolean,
-    hasScope: boolean,
 ): CompiledQuery<ElementNode> {
     const { adapter, equals, cacheResults } = options;
 
@@ -109,11 +108,10 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 { matches: boolean }
             >();
             /*
-             * In a `:has()` argument, `context[0]` is the element `:has()`
-             * checks. Only selectors with `:scope`, which `:has()` adds to
-             * its argument, depend on it.
+             * In a `:has()` argument, `options.hasAnchor[0]` is the element
+             * `:has()` checks, so descendant results depend on that anchor.
              */
-            const anchorContext = hasScope ? context : undefined;
+            const anchorContext = options.hasAnchor;
             let cachedAnchor: WeakRef<object> | undefined;
             return function isCachedDescendant(element: ElementNode): boolean {
                 if (
@@ -148,6 +146,17 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 }
 
                 return false;
+            };
+        }
+        case "_hasAnchor": {
+            const { hasAnchor } = options;
+
+            if (!hasAnchor) {
+                return boolbase.falseFunc;
+            }
+
+            return function isHasAnchor(element: ElementNode): boolean {
+                return equals(hasAnchor[0], element) && next(element);
             };
         }
         case "_flexibleDescendant": {

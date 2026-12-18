@@ -13,6 +13,9 @@ export function copyOptions<Node, ElementNode extends Node>(
 ): InternalOptions<Node, ElementNode> {
     // Omit context and rootFunc so parent compilation state doesn't leak.
     const { context: _, rootFunc: __, ...copied } = options;
-    if (!options.relativeSubselectors) copied.relativeSelector = false;
+    if (!options.relativeSubselectors) {
+        copied.relativeSelector = false;
+        copied.hasAnchor = undefined;
+    }
     return copied;
 }

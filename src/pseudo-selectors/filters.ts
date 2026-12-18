@@ -153,8 +153,8 @@ export const filters: Record<string, Filter> = {
         }
 
         if (context.length === 1) {
-            // NOTE: can't be unpacked, as :has uses this for side-effects
-            return (element) => equals(context[0], element) && next(element);
+            const [scope] = context;
+            return (element) => equals(scope, element) && next(element);
         }
 
         return (element) => context.includes(element) && next(element);
