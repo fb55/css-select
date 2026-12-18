@@ -592,6 +592,22 @@ describe(":lang", () => {
     });
 });
 
+/**
+ * Returns which of `:read-only` and `:read-write` match an element in `html`.
+ * @param html Markup to parse.
+ * @param options Options for parsing and selecting.
+ * @param options.xmlMode Whether to use XML mode.
+ */
+function matchedPseudos(
+    html: string,
+    options?: { xmlMode: boolean },
+): string[] {
+    const dom = parseDocument(html, options);
+    return [":read-only", ":read-write"].filter(
+        (pseudo) => CSSselect.selectOne(pseudo, dom, options) !== null,
+    );
+}
+
 describe(":read-only and :read-write", () => {
     it("should match", () => {
         const dom = parseDocument(`
@@ -612,5 +628,88 @@ describe(":read-only and :read-write", () => {
         expect(
             CSSselect.selectAll<AnyNode, Element>(":read-write", dom),
         ).toHaveLength(2);
+    });
+
+    // A missing or invalid `type` is the Text state, which `readonly` applies to.
+    const textControlAttributes = [
+        "",
+        ' type="bogus"',
+        ' type=""',
+        ' type="TEXT"',
+        ' type="text"',
+        ' type="search"',
+        ' type="url"',
+        ' type="tel"',
+        ' type="email"',
+        ' type="password"',
+        ' type="date"',
+        ' type="month"',
+        ' type="week"',
+        ' type="time"',
+        ' type="datetime-local"',
+        ' type="number"',
+    ];
+
+    it.each(textControlAttributes)(
+        "should treat <input%s> as a text control",
+        (attributes) => {
+            expect(matchedPseudos(`<input${attributes}>`)).toStrictEqual([
+                ":read-write",
+            ]);
+            expect(
+                matchedPseudos(`<input${attributes} readonly>`),
+            ).toStrictEqual([":read-only"]);
+        },
+    );
+
+    // Disabled controls are not mutable, so they are not read-write.
+    it.each(textControlAttributes)(
+        "should treat a disabled <input%s> as read-only",
+        (attributes) => {
+            expect(
+                matchedPseudos(`<input${attributes} disabled>`),
+            ).toStrictEqual([":read-only"]);
+        },
+    );
+
+    // https://html.spec.whatwg.org/multipage/input.html#input-type-attr-summary
+    it.each([
+        "hidden",
+        "range",
+        "color",
+        "checkbox",
+        "CHECKBOX",
+        "radio",
+        "file",
+        "submit",
+        "image",
+        "reset",
+        "button",
+    ])("should not match <input type=%s>", (type) => {
+        expect(matchedPseudos(`<input type="${type}">`)).toStrictEqual([]);
+        expect(matchedPseudos(`<input type="${type}" readonly>`)).toStrictEqual(
+            [],
+        );
+        expect(matchedPseudos(`<input type="${type}" disabled>`)).toStrictEqual(
+            [],
+        );
+        // `type` keywords are case-insensitive, even in XML mode.
+        expect(
+            matchedPseudos(`<input type="${type.toUpperCase()}" readonly/>`, {
+                xmlMode: true,
+            }),
+        ).toStrictEqual([]);
+    });
+
+    it("should treat a disabled textarea as read-only", () => {
+        expect(matchedPseudos("<textarea></textarea>")).toStrictEqual([
+            ":read-write",
+        ]);
+        expect(matchedPseudos("<textarea readonly></textarea>")).toStrictEqual([
+            ":read-only",
+        ]);
+        expect(matchedPseudos("<textarea disabled></textarea>")).toStrictEqual([
+            ":read-only",
+        ]);
     });
 });
