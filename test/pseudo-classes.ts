@@ -271,40 +271,35 @@ describe(":has", () => {
         ).toHaveLength(1);
     });
 
-    it("should reuse an ancestor's result when a function overrides a built-in alias with traversals", () => {
-        const dom = parseDocument(
-            "<div><div><div><button></button></div></div></div>",
-        );
-        let directCalls = 0;
+    it.each([true, false])(
+        "should match a template's children with function overrides of a built-in alias (cacheResults: %s)",
+        (cacheResults) => {
+            const dom = parseDocument(
+                '<div><template><button data-mark="x"></button></template></div>',
+            );
+            const selectNames = (
+                selector: string,
+                isDisabled: (element: Element, mark?: string | null) => boolean,
+            ) =>
+                CSSselect.selectAll<AnyNode, Element>(selector, dom, {
+                    relativeSubselectors: true,
+                    cacheResults,
+                    pseudos: { disabled: isDisabled },
+                }).map((element) => element.name);
 
-        expect(
-            CSSselect.selectAll("div:has(button:disabled)", dom, {
-                relativeSubselectors: true,
-                pseudos: {
-                    disabled: () => {
-                        directCalls++;
-                        return false;
-                    },
-                },
-            }),
-        ).toHaveLength(0);
-        expect(directCalls).toBe(1);
-
-        let indirectCalls = 0;
-
-        expect(
-            CSSselect.selectAll("div:has(:enabled)", dom, {
-                relativeSubselectors: true,
-                pseudos: {
-                    disabled: () => {
-                        indirectCalls++;
-                        return true;
-                    },
-                },
-            }),
-        ).toHaveLength(0);
-        expect(indirectCalls).toBe(1);
-    });
+            expect(
+                selectNames("*:has(button:disabled)", (element) =>
+                    Object.hasOwn(element.attribs, "data-mark"),
+                ),
+            ).toStrictEqual(["template"]);
+            expect(
+                selectNames(
+                    "*:has(button:disabled(x))",
+                    (element, mark) => element.attribs["data-mark"] === mark,
+                ),
+            ).toStrictEqual(["template"]);
+        },
+    );
 
     it.each([
         {
