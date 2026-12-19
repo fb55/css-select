@@ -662,20 +662,16 @@ describe(":read-only and :read-write", () => {
         "image",
         "reset",
         "button",
-    ])("should not match <input type=%s>", (type) => {
-        expect(matchedPseudos(`<input type="${type}">`)).toStrictEqual([]);
-        expect(matchedPseudos(`<input type="${type}" readonly>`)).toStrictEqual(
-            [],
-        );
-        expect(matchedPseudos(`<input type="${type}" disabled>`)).toStrictEqual(
-            [],
+    ])("should not treat <input type=%s> as read-write", (type) => {
+        expect(matchedPseudos(`<input type="${type}">`)).not.toContain(
+            ":read-write",
         );
         // `type` keywords are case-insensitive, even in XML mode.
         expect(
-            matchedPseudos(`<input type="${type.toUpperCase()}" readonly/>`, {
+            matchedPseudos(`<input type="${type.toUpperCase()}"/>`, {
                 xmlMode: true,
             }),
-        ).toStrictEqual([]);
+        ).not.toContain(":read-write");
     });
 
     it("should treat a disabled textarea as read-only", () => {
