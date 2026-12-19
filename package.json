@@ -42,7 +42,7 @@
         "@biomejs/biome": "^2.6.8",
         "@eslint/compat": "^2.1.1",
         "@feedic/eslint-config": "^0.5.0",
-        "@types/node": "^26.6.11",
+        "@types/node": "^26.6.12",
         "eslint": "^10.16.0",
         "eslint-config-biome": "^2.6.12",
         "globals": "^17.15.0",
