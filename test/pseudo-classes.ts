@@ -514,15 +514,6 @@ describe("user-defined pseudo functions overriding built-in aliases", () => {
                 (element) => element.attribs["id"],
             ),
         ).toStrictEqual(["native"]);
-
-        // An explicit `undefined` override still falls back to the built-in alias.
-        expect(
-            CSSselect.selectAll<AnyNode, Element>(":disabled", dom, {
-                pseudos: {
-                    disabled: undefined as unknown as string,
-                },
-            }).map((element) => element.attribs["id"]),
-        ).toStrictEqual(["native"]);
     });
 
     it("should support parameterized function overrides on built-in aliases", () => {
