@@ -459,6 +459,32 @@ describe(":enabled", () => {
     });
 });
 
+describe(":required", () => {
+    it("should only match inputs that `required` applies to", () => {
+        const dom = parseDocument(`
+            <input id="text" required>
+            <input id="checkbox" type="checkbox" required>
+            <input id="file" type="FILE" required>
+            <input id="unknown" type="bogus" required>
+            <input id="hidden" type="Hidden" required>
+            <input id="range" type="range" required>
+            <input id="color" type="color" required>
+            <input id="submit" type="submit" required>
+            <input id="image" type="image" required>
+            <input id="reset" type="reset" required>
+            <input id="button" type="button" required>
+            <select id="select" required></select>
+            <textarea id="textarea"></textarea>
+        `);
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(":required", dom).map(
+                (element) => element.attribs["id"],
+            ),
+        ).toEqual(["text", "checkbox", "file", "unknown", "select"]);
+    });
+});
+
 describe(":nth-child(An+B of S)", () => {
     it("should select odd elements matching selector", () => {
         const dom = parseDocument(`
