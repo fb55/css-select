@@ -595,16 +595,11 @@ describe(":lang", () => {
 /**
  * Returns which of `:read-only` and `:read-write` match an element in `html`.
  * @param html Markup to parse.
- * @param options Options for parsing and selecting.
- * @param options.xmlMode Whether to use XML mode.
  */
-function matchedPseudos(
-    html: string,
-    options?: { xmlMode: boolean },
-): string[] {
-    const dom = parseDocument(html, options);
+function matchedPseudos(html: string): string[] {
+    const dom = parseDocument(html);
     return [":read-only", ":read-write"].filter(
-        (pseudo) => CSSselect.selectOne(pseudo, dom, options) !== null,
+        (pseudo) => CSSselect.selectOne(pseudo, dom) !== null,
     );
 }
 
@@ -651,27 +646,31 @@ describe(":read-only and :read-write", () => {
     });
 
     // https://html.spec.whatwg.org/multipage/input.html#input-type-attr-summary
-    it.each([
-        "hidden",
-        "range",
-        "color",
-        "checkbox",
-        "radio",
-        "file",
-        "submit",
-        "image",
-        "reset",
-        "button",
-    ])("should not treat <input type=%s> as read-write", (type) => {
-        expect(matchedPseudos(`<input type="${type}">`)).not.toContain(
-            ":read-write",
+    it("should match the default input type and exclude non-text types in XML mode", () => {
+        const options = { xmlMode: true };
+        const dom = parseDocument(
+            `<form>
+                <input id="editable" type="bogus"/>
+                <input id="hidden" type="HIDDEN"/>
+                <input id="range" type="RANGE"/>
+                <input id="color" type="COLOR"/>
+                <input id="checkbox" type="CHECKBOX"/>
+                <input id="radio" type="RADIO"/>
+                <input id="file" type="FILE"/>
+                <input id="submit" type="SUBMIT"/>
+                <input id="image" type="IMAGE"/>
+                <input id="reset" type="RESET"/>
+                <input id="button" type="BUTTON"/>
+            </form>`,
+            options,
         );
-        // `type` keywords are case-insensitive, even in XML mode.
         expect(
-            matchedPseudos(`<input type="${type.toUpperCase()}"/>`, {
-                xmlMode: true,
-            }),
-        ).not.toContain(":read-write");
+            CSSselect.selectAll<AnyNode, Element>(
+                ":read-write",
+                dom,
+                options,
+            ).map((element) => element.attribs["id"]),
+        ).toStrictEqual(["editable"]);
     });
 
     it("should treat a disabled textarea as read-only", () => {
