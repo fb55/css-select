@@ -8,8 +8,8 @@ const textControl =
     "input:is([type=text i],[type=search i],[type=url i],[type=tel i],[type=email i],[type=password i],[type=date i],[type=month i],[type=week i],[type=time i],[type=datetime-local i],[type=number i])";
 
 /**
- * Inputs that the `required` attribute applies to. The excluded types are
- * neither required nor optional.
+ * Inputs that the `required` attribute applies to. `:optional` doesn't use
+ * this, as browsers disagree on whether the excluded types are optional.
  * @see {@link https://html.spec.whatwg.org/multipage/input.html#attr-input-required}
  */
 const requirableInput =
@@ -37,7 +37,7 @@ export const aliases: Record<string, string> = {
     checked:
         ":is(:is(input[type=radio], input[type=checkbox])[checked], :selected)",
     required: `:is(${requirableInput}, select, textarea)[required]`,
-    optional: `:is(${requirableInput}, select, textarea):not([required])`,
+    optional: ":is(input, select, textarea):not([required])",
 
     "read-only": `[readonly]:is(textarea, ${textControl})`,
     "read-write": `:not([readonly]):is(textarea, ${textControl})`,

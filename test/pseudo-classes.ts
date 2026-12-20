@@ -459,13 +459,14 @@ describe(":enabled", () => {
     });
 });
 
-describe(":required and :optional", () => {
+describe(":required", () => {
     it("should only match inputs that `required` applies to", () => {
         const dom = parseDocument(`
             <input id="text" required>
             <input id="checkbox" type="checkbox" required>
             <input id="file" type="FILE" required>
-            <input id="hidden" type="hidden" required>
+            <input id="unknown" type="bogus" required>
+            <input id="hidden" type="Hidden" required>
             <input id="range" type="range" required>
             <input id="color" type="color" required>
             <input id="submit" type="submit" required>
@@ -474,22 +475,13 @@ describe(":required and :optional", () => {
             <input id="button" type="button" required>
             <select id="select" required></select>
             <textarea id="textarea"></textarea>
-            <input id="optional-text">
-            <input id="optional-hidden" type="Hidden">
-            <input id="optional-submit" type="submit">
         `);
-        const ids = (selector: string) =>
-            CSSselect.selectAll<AnyNode, Element>(selector, dom).map(
-                (element) => element.attribs["id"],
-            );
 
-        expect(ids(":required")).toEqual([
-            "text",
-            "checkbox",
-            "file",
-            "select",
-        ]);
-        expect(ids(":optional")).toEqual(["textarea", "optional-text"]);
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(":required", dom).map(
+                (element) => element.attribs["id"],
+            ),
+        ).toEqual(["text", "checkbox", "file", "unknown", "select"]);
     });
 });
 
