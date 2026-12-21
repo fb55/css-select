@@ -114,8 +114,9 @@ export function compileToken<Node, ElementNode extends Node>(
                 !xmlMode || lowerCaseTags ? name.toLowerCase() : name,
             ),
         );
-        const isMatch = (element: ElementNode) =>
-            names.has(adapter.getName(element));
+        function isMatch(element: ElementNode): boolean {
+            return names.has(adapter.getName(element));
+        }
         isMatch.shouldTestNextSiblings = false;
         return isMatch;
     }

@@ -221,8 +221,9 @@ describe("Sizzle", () => {
     it("broken", () => {
         expect.assertions(26);
 
-        const broken = (selector: string) =>
+        function broken(selector: string) {
             expect(() => CSSselect.compile(selector)).toThrow(Error);
+        }
 
         broken("[");
         broken("(");

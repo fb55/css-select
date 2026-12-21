@@ -146,6 +146,7 @@ export const subselects: Record<string, Subselect> = {
 
         // If `compiled` is `trueFunc`, we can skip this.
         if (context && compiled !== boolbase.trueFunc) {
+            // eslint-disable-next-line func-style -- A declaration loses the narrowing of `context`.
             const hasOneFrom = (element: ElementNode, elements: Node[]) => {
                 context[0] = element;
                 try {
@@ -179,8 +180,12 @@ export const subselects: Record<string, Subselect> = {
                   );
         }
 
-        const hasOne = (element: ElementNode) =>
-            findOne(compiled, adapter.getChildren(element), options) !== null;
+        function hasOne(element: ElementNode) {
+            return (
+                findOne(compiled, adapter.getChildren(element), options) !==
+                null
+            );
+        }
 
         return shouldSkipCache
             ? (element) => next(element) && hasOne(element)

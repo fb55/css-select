@@ -367,7 +367,9 @@ describe("qwery", () => {
          */
 
         it("the order of elements return matters", () => {
-            const tag = (element: Element) => element.name.toLowerCase();
+            function tag(element: Element) {
+                return element.name.toLowerCase();
+            }
             const els = selectAll("#order-matters .order-matters") as Element[];
             expect(tag(els[0])).toBe("p"); // First element matched is a {p} tag
             expect(tag(els[1])).toBe("a"); // First element matched is a {a} tag
