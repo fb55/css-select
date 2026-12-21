@@ -55,7 +55,7 @@ function compileNth(
     return function nth(next, rule, options, context, compileToken) {
         const { adapter, equals } = options;
         const ofMatch = shouldCountSameType ? null : rule.match(nthOfRegex);
-        const nthCheck = getNCheck(ofMatch ? ofMatch[1].trim() : rule);
+        const nthCheck = getNCheck(ofMatch ? ofMatch[1] : rule);
 
         if (nthCheck === boolbase.falseFunc) return boolbase.falseFunc;
 
