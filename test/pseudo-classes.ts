@@ -746,6 +746,17 @@ describe(":lang", () => {
     });
 });
 
+/**
+ * Returns which of `:read-only` and `:read-write` match an element in `html`.
+ * @param html Markup to parse.
+ */
+function matchedPseudos(html: string): string[] {
+    const dom = parseDocument(html);
+    return [":read-only", ":read-write"].filter(
+        (pseudo) => CSSselect.selectOne(pseudo, dom) !== null,
+    );
+}
+
 describe(":read-only and :read-write", () => {
     it("should match", () => {
         const dom = parseDocument(`
@@ -766,5 +777,65 @@ describe(":read-only and :read-write", () => {
         expect(
             CSSselect.selectAll<AnyNode, Element>(":read-write", dom),
         ).toHaveLength(2);
+    });
+
+    // A missing or invalid `type` is the Text state, which `readonly` applies to.
+    it.each(["", ' type="bogus"', ' type=""'])(
+        "should treat <input%s> as a text control",
+        (attributes) => {
+            expect(matchedPseudos(`<input${attributes}>`)).toStrictEqual([
+                ":read-write",
+            ]);
+            expect(
+                matchedPseudos(`<input${attributes} readonly>`),
+            ).toStrictEqual([":read-only"]);
+        },
+    );
+
+    // Disabled controls are not mutable, so they are not read-write.
+    it("should treat a disabled input as read-only", () => {
+        expect(matchedPseudos("<input disabled>")).toStrictEqual([
+            ":read-only",
+        ]);
+    });
+
+    // https://html.spec.whatwg.org/multipage/input.html#input-type-attr-summary
+    it("should match the default input type and exclude non-text types in XML mode", () => {
+        const options = { xmlMode: true };
+        const dom = parseDocument(
+            `<form>
+                <input id="editable" type="bogus"/>
+                <input id="hidden" type="HIDDEN"/>
+                <input id="range" type="RANGE"/>
+                <input id="color" type="COLOR"/>
+                <input id="checkbox" type="CHECKBOX"/>
+                <input id="radio" type="RADIO"/>
+                <input id="file" type="FILE"/>
+                <input id="submit" type="SUBMIT"/>
+                <input id="image" type="IMAGE"/>
+                <input id="reset" type="RESET"/>
+                <input id="button" type="BUTTON"/>
+            </form>`,
+            options,
+        );
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(
+                ":read-write",
+                dom,
+                options,
+            ).map((element) => element.attribs["id"]),
+        ).toStrictEqual(["editable"]);
+    });
+
+    it("should treat a disabled textarea as read-only", () => {
+        expect(matchedPseudos("<textarea></textarea>")).toStrictEqual([
+            ":read-write",
+        ]);
+        expect(matchedPseudos("<textarea readonly></textarea>")).toStrictEqual([
+            ":read-only",
+        ]);
+        expect(matchedPseudos("<textarea disabled></textarea>")).toStrictEqual([
+            ":read-only",
+        ]);
     });
 });
