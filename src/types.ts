@@ -209,9 +209,7 @@ export interface CompiledQuery<ElementNode> {
  * Query input accepted by the public API.
  */
 export type Query<ElementNode> =
-    | string
-    | CompiledQuery<ElementNode>
-    | Selector[][];
+    string | CompiledQuery<ElementNode> | Selector[][];
 
 /**
  * Function used to compile parsed selector tokens.
