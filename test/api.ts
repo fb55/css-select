@@ -465,10 +465,41 @@ describe("API", () => {
             expect(CSSselect.selectAll(query, [dom])).toHaveLength(0);
         });
 
-        it("should skip cacheing results if asked to", () => {
-            const [dom] = parseDocument('<div id="foo"><p>bar</p></div>')
+        it.each([
+            ["div i b", 2],
+            ["div i i i i i i i b", 8],
+            ["div ~ i i", 1],
+        ] as const)(
+            "should bound parent lookups for %s",
+            (selector, descendants) => {
+                const depth = 20;
+                const dom = parseDocument(
+                    `${"<i>".repeat(depth)}<b></b>${"</i>".repeat(depth)}`,
+                );
+                let calls = 0;
+                const adapter: Adapter<AnyNode, Element> = {
+                    ...DomUtils,
+                    isTag,
+                    getParent(node) {
+                        calls++;
+                        return DomUtils.getParent(node);
+                    },
+                };
+
+                // The missing div forces every possible ancestor to be checked.
+                expect(
+                    CSSselect.selectAll(selector, dom, { adapter }),
+                ).toHaveLength(0);
+                expect(calls).toBeLessThanOrEqual(2 * depth * descendants);
+            },
+        );
+
+        it("should skip caching results if asked to", () => {
+            const [dom] = parseDocument('<div id="foo"><i><b></b></i></div>')
                 .children as Element[];
-            const query = CSSselect.compile("#bar p", { cacheResults: false });
+            const query = CSSselect.compile("#bar i b", {
+                cacheResults: false,
+            });
 
             expect(CSSselect.selectAll(query, [dom])).toHaveLength(0);
             dom.attribs["id"] = "bar";
