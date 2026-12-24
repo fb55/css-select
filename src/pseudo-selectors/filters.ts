@@ -164,9 +164,14 @@ export const filters: Record<string, Filter> = {
         options: InternalOptions<Node, ElementNode>,
         context?: Node[],
     ): CompiledQuery<ElementNode> {
-        const { equals } = options;
+        const { adapter, equals } = options;
 
-        if (!context || context.length === 0) {
+        if (
+            !context ||
+            context.length === 0 ||
+            // A Document is not an element, so like no context it means :root.
+            !context.some((node) => adapter.isTag(node))
+        ) {
             // Equivalent to :root
             return filters["root"](next, rule, options);
         }

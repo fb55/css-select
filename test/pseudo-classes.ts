@@ -601,6 +601,12 @@ describe(":has", () => {
                     cacheResults,
                 }),
             ).toStrictEqual([]);
+            // A Document context matches like :root in a nested :scope.
+            expect(
+                CSSselect.selectAll(".a:has(:is(:scope .b))", document, {
+                    cacheResults,
+                }),
+            ).toStrictEqual([section, inner]);
 
             // Explicit :scope inside :is() within :has() still matches against the query scope.
             expect(isMatch(":has(:is(:scope .b))", inner, inner)).toBe(true);
