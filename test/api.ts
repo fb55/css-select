@@ -451,6 +451,25 @@ describe("API", () => {
             ).toHaveLength(50);
         });
 
+        it("should not revisit siblings for chained general sibling combinators", () => {
+            const dom = parseDocument("<div></div>".repeat(100))
+                .children as Element[];
+            let nameCallCount = 0;
+            const adapter = {
+                ...DomUtils,
+                isTag,
+                getName(node: Element) {
+                    nameCallCount++;
+                    return DomUtils.getName(node);
+                },
+            };
+
+            expect(
+                CSSselect.selectAll("article ~ div ~ div", dom, { adapter }),
+            ).toHaveLength(0);
+            expect(nameCallCount).toBeLessThan(15_000);
+        });
+
         it("should cache results by default", () => {
             const [dom] = parseDocument('<div><p id="foo">bar</p></div>')
                 .children as Element[];

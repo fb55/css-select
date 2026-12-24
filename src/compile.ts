@@ -125,6 +125,7 @@ export function compileToken<Node, ElementNode extends Node>(
 
         let next = rootFunction;
         let hasExpensiveSubselector = false;
+        let hasTraversal = false;
         const hasScope = rules.some(hasScopePseudo);
 
         for (const rule of rules) {
@@ -136,7 +137,10 @@ export function compileToken<Node, ElementNode extends Node>(
                 compileToken,
                 hasExpensiveSubselector,
                 hasScope,
+                hasTraversal,
             );
+
+            hasTraversal ||= isTraversal(rule);
 
             const quality = getQuality(rule);
 

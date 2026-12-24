@@ -22,6 +22,7 @@ import type {
  * @param compileToken Function used to compile nested selector tokens.
  * @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
  * @param hasScope Whether the selector contains `:scope`.
+ * @param hasTraversal Whether the selector so far contains a traversal.
  */
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -31,6 +32,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
     compileToken: CompileToken<Node, ElementNode>,
     hasExpensiveSubselector: boolean,
     hasScope: boolean,
+    hasTraversal: boolean,
 ): CompiledQuery<ElementNode> {
     const { adapter, equals, cacheResults } = options;
 
@@ -181,14 +183,66 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             };
         }
         case SelectorType.Sibling: {
-            return function isSibling(element: ElementNode): boolean {
+            if (
+                !(hasExpensiveSubselector || hasTraversal) ||
+                cacheResults === false ||
+                typeof WeakMap === "undefined"
+            ) {
+                return function isSibling(element: ElementNode): boolean {
+                    const siblings = adapter.getSiblings(element);
+
+                    for (const currentSibling of siblings) {
+                        if (equals(element, currentSibling)) {
+                            break;
+                        }
+                        if (
+                            adapter.isTag(currentSibling) &&
+                            next(currentSibling)
+                        ) {
+                            return true;
+                        }
+                    }
+
+                    return false;
+                };
+            }
+
+            let siblingMatchCache = new WeakMap<object, boolean>();
+            const anchorContext = hasScope ? context : undefined;
+            let cachedAnchor: WeakRef<object> | undefined;
+            return function isCachedSibling(element: ElementNode): boolean {
+                if (
+                    anchorContext &&
+                    anchorContext[0] !== cachedAnchor?.deref()
+                ) {
+                    // @ts-expect-error `Node` is not extending object
+                    cachedAnchor = new WeakRef(anchorContext[0]);
+                    siblingMatchCache = new WeakMap();
+                }
+
                 const siblings = adapter.getSiblings(element);
 
                 for (const currentSibling of siblings) {
                     if (equals(element, currentSibling)) {
                         break;
                     }
-                    if (adapter.isTag(currentSibling) && next(currentSibling)) {
+                    if (!adapter.isTag(currentSibling)) {
+                        continue;
+                    }
+
+                    let cached = siblingMatchCache.get(
+                        // @ts-expect-error `ElementNode` is not extending object
+                        currentSibling,
+                    );
+                    if (cached === undefined) {
+                        cached = next(currentSibling);
+                        siblingMatchCache.set(
+                            // @ts-expect-error `ElementNode` is not extending object
+                            currentSibling,
+                            cached,
+                        );
+                    }
+                    if (cached) {
                         return true;
                     }
                 }
