@@ -183,40 +183,44 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             };
         }
         case SelectorType.Sibling: {
+            const isSibling = (element: ElementNode): boolean => {
+                const siblings = adapter.getSiblings(element);
+
+                for (const currentSibling of siblings) {
+                    if (equals(element, currentSibling)) {
+                        break;
+                    }
+                    if (adapter.isTag(currentSibling) && next(currentSibling)) {
+                        return true;
+                    }
+                }
+
+                return false;
+            };
+
             if (
                 !(hasExpensiveSubselector || hasTraversal) ||
                 cacheResults === false ||
                 typeof WeakMap === "undefined"
             ) {
-                return function isSibling(element: ElementNode): boolean {
-                    const siblings = adapter.getSiblings(element);
-
-                    for (const currentSibling of siblings) {
-                        if (equals(element, currentSibling)) {
-                            break;
-                        }
-                        if (
-                            adapter.isTag(currentSibling) &&
-                            next(currentSibling)
-                        ) {
-                            return true;
-                        }
-                    }
-
-                    return false;
-                };
+                return isSibling;
             }
 
             let siblingMatchCache = new WeakMap<object, boolean>();
-            const anchorContext = hasScope ? context : undefined;
             let cachedAnchor: WeakRef<object> | undefined;
             return function isCachedSibling(element: ElementNode): boolean {
-                if (
-                    anchorContext &&
-                    anchorContext[0] !== cachedAnchor?.deref()
-                ) {
+                // Adapters may use primitives as nodes, which can't be cached.
+                if (typeof element !== "object") {
+                    return isSibling(element);
+                }
+
+                /*
+                 * `hasScope` misses a `:scope` inside of an alias, so drop the
+                 * results whenever the `:has()` anchor changes.
+                 */
+                if (context && context[0] !== cachedAnchor?.deref()) {
                     // @ts-expect-error `Node` is not extending object
-                    cachedAnchor = new WeakRef(anchorContext[0]);
+                    cachedAnchor = new WeakRef(context[0]);
                     siblingMatchCache = new WeakMap();
                 }
 

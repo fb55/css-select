@@ -470,6 +470,41 @@ describe("API", () => {
             expect(nameCallCount).toBeLessThan(15_000);
         });
 
+        it("should not reuse sibling results across anchors for aliased `:scope`", () => {
+            const dom = parseDocument(
+                '<div id="a"></div><b></b><c></c><div id="d"></div><c></c>',
+            );
+
+            expect(
+                CSSselect.selectAll<AnyNode, Element>(
+                    "div:has(~ :is(:anchor ~ b ~ c))",
+                    dom,
+                    { pseudos: { anchor: ":scope" } },
+                ).map((element) => element.attribs["id"]),
+            ).toStrictEqual(["a"]);
+        });
+
+        it("should support chained sibling combinators on primitive nodes", () => {
+            const names = ["a", "b", "c"];
+            const nodes = [0, 1, 2];
+            const adapter: Adapter<number, number> = {
+                isTag: (_node): _node is number => true,
+                getName: (node) => names[node],
+                getChildren: () => [],
+                getParent: () => null,
+                getSiblings: () => nodes,
+                getAttributeValue: (node, name) =>
+                    name === "id" ? names[node] : undefined,
+                hasAttrib: () => false,
+                getText: () => "",
+                removeSubsets: (list) => list,
+            };
+
+            expect(
+                CSSselect.selectAll("a ~ b ~ c", nodes, { adapter }),
+            ).toStrictEqual([2]);
+        });
+
         it("should cache results by default", () => {
             const [dom] = parseDocument('<div><p id="foo">bar</p></div>')
                 .children as Element[];
