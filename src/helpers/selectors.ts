@@ -156,6 +156,29 @@ export function getQuality(token: InternalSelector): number {
 }
 
 /**
+ * Check whether a token may read the query context: `:scope`, also when it
+ * is nested or hidden behind a user-defined alias.
+ * @param t Selector token under inspection.
+ * @param pseudos User-defined pseudo-classes, which may be aliases.
+ */
+export function canReadContext(
+    t: InternalSelector,
+    pseudos: Record<string, unknown> | undefined,
+): boolean {
+    return (
+        t.type === SelectorType.Pseudo &&
+        (t.name === "scope" ||
+            (!!pseudos &&
+                Object.hasOwn(pseudos, t.name) &&
+                typeof pseudos[t.name] === "string") ||
+            (Array.isArray(t.data) &&
+                t.data.some((data) =>
+                    data.some((token) => canReadContext(token, pseudos)),
+                )))
+    );
+}
+
+/**
  * Check whether a token or nested token includes `:scope`.
  * @param t Selector token under inspection.
  */

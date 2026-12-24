@@ -23,6 +23,7 @@ import type {
  * @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
  * @param hasScope Whether the selector contains `:scope`.
  * @param hasTraversal Whether the selector so far contains a traversal.
+ * @param isContextDependent Whether the selector may read the query context.
  */
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -33,6 +34,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
     hasExpensiveSubselector: boolean,
     hasScope: boolean,
     hasTraversal: boolean,
+    isContextDependent: boolean,
 ): CompiledQuery<ElementNode> {
     const { adapter, equals, cacheResults } = options;
 
@@ -198,35 +200,26 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 return false;
             };
 
+            /*
+             * Cached results are only valid while the query context stays the
+             * same. Rather than track it, skip the cache when the selector may
+             * read the context: through `:scope` (also the one `:has()` adds)
+             * or a user-defined alias.
+             */
             if (
                 !(hasExpensiveSubselector || hasTraversal) ||
+                isContextDependent ||
                 cacheResults === false ||
                 typeof WeakMap === "undefined"
             ) {
                 return isSibling;
             }
 
-            let siblingMatchCache = new WeakMap<object, boolean>();
-            let cachedAnchor: WeakRef<object> | undefined;
+            const siblingMatchCache = new WeakMap<object, boolean>();
             return function isCachedSibling(element: ElementNode): boolean {
                 // Adapters may use primitives as nodes, which can't be cached.
                 if (typeof element !== "object") {
                     return isSibling(element);
-                }
-
-                /*
-                 * `hasScope` misses a `:scope` inside of an alias, so drop the
-                 * results whenever the `:has()` anchor changes. A primitive
-                 * context is a fixed query root, never a `:has()` anchor.
-                 */
-                const anchor = context?.[0];
-                if (
-                    typeof anchor === "object" &&
-                    anchor !== null &&
-                    anchor !== cachedAnchor?.deref()
-                ) {
-                    cachedAnchor = new WeakRef(anchor);
-                    siblingMatchCache = new WeakMap();
                 }
 
                 const siblings = adapter.getSiblings(element);

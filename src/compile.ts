@@ -3,6 +3,7 @@ import { type Selector, SelectorType } from "css-what";
 import { compileGeneralSelector } from "./general.js";
 import { getElementParent } from "./helpers/querying.js";
 import {
+    canReadContext,
     getQuality,
     hasScopePseudo,
     isTraversal,
@@ -127,6 +128,9 @@ export function compileToken<Node, ElementNode extends Node>(
         let hasExpensiveSubselector = false;
         let hasTraversal = false;
         const hasScope = rules.some(hasScopePseudo);
+        const isContextDependent =
+            !!finalContext &&
+            rules.some((rule) => canReadContext(rule, options.pseudos));
 
         for (const rule of rules) {
             next = compileGeneralSelector(
@@ -138,6 +142,7 @@ export function compileToken<Node, ElementNode extends Node>(
                 hasExpensiveSubselector,
                 hasScope,
                 hasTraversal,
+                isContextDependent,
             );
 
             hasTraversal ||= isTraversal(rule);
