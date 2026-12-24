@@ -605,6 +605,27 @@ describe("API", () => {
             expect(p).toBeDefined();
         });
 
+        it("should not reuse sibling results when `:nth-child(... of S)` reads the context", () => {
+            const dom = parseDocument(
+                '<section><div id="x"></div><b></b><div id="y"></div><c></c></section>',
+            );
+            const options = { pseudos: { me: ":scope" } };
+            const ids = (selector: string, shouldCache: boolean) =>
+                CSSselect.selectAll<AnyNode, Element>(selector, dom, {
+                    ...options,
+                    cacheResults: shouldCache,
+                }).map((element) => element.attribs["id"]);
+
+            for (const selector of [
+                "div:has(~ :is(:nth-child(1 of :scope) ~ b ~ c))",
+                "div:has(~ :is(:nth-last-child(2 of :scope, b) ~ b ~ c))",
+                "div:has(~ :is(:nth-child(1 of :me) ~ b ~ c))",
+            ]) {
+                expect(ids(selector, true)).toStrictEqual(ids(selector, false));
+                expect(ids(selector, true)).toStrictEqual(["x"]);
+            }
+        });
+
         it("should cache results by default", () => {
             const [dom] = parseDocument('<div><p id="foo">bar</p></div>')
                 .children as Element[];

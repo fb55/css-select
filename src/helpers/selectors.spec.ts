@@ -1,6 +1,6 @@
 import { parse, SelectorType, stringify } from "css-what";
 import { describe, expect, it } from "vitest";
-import { sortRules } from "./selectors.js";
+import { canReadContext, sortRules } from "./selectors.js";
 
 /**
  * Sorts the rules of a selector and turns it back into a string.
@@ -113,5 +113,32 @@ describe("sortRules", () => {
         expect(rules.every((token, index) => token === expected[index])).toBe(
             true,
         );
+    });
+});
+
+/**
+ * Checks whether any token of a selector can read the context.
+ * @param selector Selector to check
+ * @returns Whether the selector can read the context.
+ */
+function canSelectorReadContext(selector: string): boolean {
+    return parse(selector).some((tokens) =>
+        tokens.some((token) => canReadContext(token, { me: ":scope" })),
+    );
+}
+
+describe("canReadContext", () => {
+    it("should find `:scope` inside the `of S` part of `:nth-child()`", () => {
+        expect(canSelectorReadContext(":nth-child(1 of :scope)")).toBe(true);
+        expect(
+            canSelectorReadContext(":nth-last-child(2n of p, :is(:scope))"),
+        ).toBe(true);
+        expect(canSelectorReadContext(":nth-child(1 of :me)")).toBe(true);
+    });
+
+    it("should not flag `:nth-child()` that cannot read the context", () => {
+        expect(canSelectorReadContext(":nth-child(2n)")).toBe(false);
+        expect(canSelectorReadContext(":nth-child(1 of p)")).toBe(false);
+        expect(canSelectorReadContext(":nth-of-type(1)")).toBe(false);
     });
 });
