@@ -505,6 +505,26 @@ describe("API", () => {
             ).toStrictEqual([2]);
         });
 
+        it("should support chained sibling combinators below a primitive root", () => {
+            const elements = [{ name: "a" }, { name: "b" }, { name: "c" }];
+            type Item = (typeof elements)[number];
+            const adapter: Adapter<Item | "root", Item> = {
+                isTag: (node): node is Item => typeof node === "object",
+                getName: (node) => node.name,
+                getChildren: (node) => (node === "root" ? elements : []),
+                getParent: () => "root",
+                getSiblings: () => elements,
+                getAttributeValue: () => {},
+                hasAttrib: () => false,
+                getText: () => "",
+                removeSubsets: (list) => list,
+            };
+
+            expect(
+                CSSselect.selectAll("a ~ b ~ c", "root", { adapter }),
+            ).toStrictEqual([elements[2]]);
+        });
+
         it("should cache results by default", () => {
             const [dom] = parseDocument('<div><p id="foo">bar</p></div>')
                 .children as Element[];

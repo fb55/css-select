@@ -216,11 +216,16 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
 
                 /*
                  * `hasScope` misses a `:scope` inside of an alias, so drop the
-                 * results whenever the `:has()` anchor changes.
+                 * results whenever the `:has()` anchor changes. A primitive
+                 * context is a fixed query root, never a `:has()` anchor.
                  */
-                if (context && context[0] !== cachedAnchor?.deref()) {
-                    // @ts-expect-error `Node` is not extending object
-                    cachedAnchor = new WeakRef(context[0]);
+                const anchor = context?.[0];
+                if (
+                    typeof anchor === "object" &&
+                    anchor !== null &&
+                    anchor !== cachedAnchor?.deref()
+                ) {
+                    cachedAnchor = new WeakRef(anchor);
                     siblingMatchCache = new WeakMap();
                 }
 
