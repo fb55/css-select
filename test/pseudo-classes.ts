@@ -607,6 +607,23 @@ describe(":has", () => {
                     cacheResults,
                 }),
             ).toStrictEqual([section, inner]);
+            // A text or comment node as the context matches nothing.
+            for (const node of parseDocument("<!--c-->t").children) {
+                expect(
+                    CSSselect.compile<AnyNode, Element>(
+                        ".a:has(:is(:scope .b))",
+                        { cacheResults },
+                        [node],
+                    )(section),
+                ).toBe(false);
+                expect(
+                    CSSselect.compile<AnyNode, Element>(
+                        ":scope",
+                        { cacheResults },
+                        [node],
+                    )(root),
+                ).toBe(false);
+            }
 
             // Explicit :scope inside :is() within :has() still matches against the query scope.
             expect(isMatch(":has(:is(:scope .b))", inner, inner)).toBe(true);

@@ -166,14 +166,19 @@ export const filters: Record<string, Filter> = {
     ): CompiledQuery<ElementNode> {
         const { adapter, equals } = options;
 
-        if (
-            !context ||
-            context.length === 0 ||
-            // A Document is not an element, so like no context it means :root.
-            !context.some((node) => adapter.isTag(node))
-        ) {
+        if (!context || context.length === 0) {
             // Equivalent to :root
             return filters["root"](next, rule, options);
+        }
+
+        if (!context.some((node) => adapter.isTag(node))) {
+            /*
+             * No element in the context. A node that holds children, like a
+             * Document, means :root. A text or comment node matches nothing.
+             */
+            return context.some((node) => adapter.getChildren(node).length > 0)
+                ? filters["root"](next, rule, options)
+                : boolbase.falseFunc;
         }
 
         if (context.length === 1) {
