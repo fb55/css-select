@@ -176,7 +176,44 @@ export const filters: Record<string, Filter> = {
             return (element) => equals(context[0], element) && next(element);
         }
 
-        return (element) => context.includes(element) && next(element);
+        // A short context is faster to scan than to put in a set.
+        if (context.length < 64) {
+            return (element) => context.includes(element) && next(element);
+        }
+
+        /*
+         * Scan until the scans have read the context 64 times, then use a set,
+         * dropped when the length changes: `removeSubsets` shortens it in place.
+         */
+        let members: Set<Node> | undefined;
+        let membersLength = 0;
+        let reads = 0;
+
+        return (element) => {
+            if (membersLength !== context.length) {
+                members = undefined;
+                membersLength = context.length;
+                reads = 0;
+            }
+
+            if (members === undefined) {
+                const index = context.indexOf(element);
+                reads += index === -1 ? membersLength : index + 1;
+
+                if (reads < 64 * membersLength) {
+                    // `includes` also finds NaN and reads holes as `undefined`.
+                    return (
+                        (index !== -1 ||
+                            (!element && context.includes(element))) &&
+                        next(element)
+                    );
+                }
+
+                members = new Set(context);
+            }
+
+            return members.has(element) && next(element);
+        };
     },
 
     lang(next, code, { adapter }) {
