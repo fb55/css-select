@@ -22,6 +22,8 @@ import type {
  * @param compileToken Function used to compile nested selector tokens.
  * @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
  * @param hasScope Whether the selector contains `:scope`.
+ * @param hasTraversal Whether the selector so far contains a traversal.
+ * @param isContextDependent Whether the selector may read the query context.
  */
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -31,6 +33,8 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
     compileToken: CompileToken<Node, ElementNode>,
     hasExpensiveSubselector: boolean,
     hasScope: boolean,
+    hasTraversal: boolean,
+    isContextDependent: boolean,
 ): CompiledQuery<ElementNode> {
     const { adapter, equals, cacheResults } = options;
 
@@ -181,7 +185,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             };
         }
         case SelectorType.Sibling: {
-            return function isSibling(element: ElementNode): boolean {
+            const isSibling = (element: ElementNode): boolean => {
                 const siblings = adapter.getSiblings(element);
 
                 for (const currentSibling of siblings) {
@@ -189,6 +193,58 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                         break;
                     }
                     if (adapter.isTag(currentSibling) && next(currentSibling)) {
+                        return true;
+                    }
+                }
+
+                return false;
+            };
+
+            /*
+             * Cached results are only valid while the query context stays the
+             * same. Rather than track it, skip the cache when the selector may
+             * read the context: through `:scope` (also the one `:has()` adds)
+             * or a user-defined alias.
+             */
+            if (
+                !(hasExpensiveSubselector || hasTraversal) ||
+                isContextDependent ||
+                cacheResults === false ||
+                typeof WeakMap === "undefined"
+            ) {
+                return isSibling;
+            }
+
+            const siblingMatchCache = new WeakMap<object, boolean>();
+            return function isCachedSibling(element: ElementNode): boolean {
+                // Adapters may use primitives as nodes, which can't be cached.
+                if (typeof element !== "object") {
+                    return isSibling(element);
+                }
+
+                const siblings = adapter.getSiblings(element);
+
+                for (const currentSibling of siblings) {
+                    if (equals(element, currentSibling)) {
+                        break;
+                    }
+                    if (!adapter.isTag(currentSibling)) {
+                        continue;
+                    }
+
+                    let cached = siblingMatchCache.get(
+                        // @ts-expect-error `ElementNode` is not extending object
+                        currentSibling,
+                    );
+                    if (cached === undefined) {
+                        cached = next(currentSibling);
+                        siblingMatchCache.set(
+                            // @ts-expect-error `ElementNode` is not extending object
+                            currentSibling,
+                            cached,
+                        );
+                    }
+                    if (cached) {
                         return true;
                     }
                 }

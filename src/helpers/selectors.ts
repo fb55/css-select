@@ -3,9 +3,11 @@ import {
     AttributeAction,
     type AttributeSelector,
     isTraversal as isTraversalBase,
+    parse,
     SelectorType,
     type Traversal,
 } from "css-what";
+import { nthOfRegex } from "../pseudo-selectors/filters.js";
 import type { InternalSelector } from "../types.js";
 
 /**
@@ -152,6 +154,56 @@ export function getQuality(token: InternalSelector): number {
         default: {
             return -1;
         }
+    }
+}
+
+/**
+ * Check whether a token may read the query context: `:scope`, also when it
+ * is nested or hidden behind a user-defined alias.
+ * @param t Selector token under inspection.
+ * @param pseudos User-defined pseudo-classes, which may be aliases.
+ */
+export function canReadContext(
+    t: InternalSelector,
+    pseudos: Record<string, unknown> | undefined,
+): boolean {
+    return (
+        t.type === SelectorType.Pseudo &&
+        (t.name === "scope" ||
+            (!!pseudos &&
+                Object.hasOwn(pseudos, t.name) &&
+                typeof pseudos[t.name] === "string") ||
+            (Array.isArray(t.data) &&
+                t.data.some((data) =>
+                    data.some((token) => canReadContext(token, pseudos)),
+                )) ||
+            ((t.name === "nth-child" || t.name === "nth-last-child") &&
+                typeof t.data === "string" &&
+                canNthOfReadContext(t.data, pseudos)))
+    );
+}
+
+/**
+ * Check whether the `of S` part of an `:nth-child()` argument can read the
+ * context. The part stays a string until the pseudo is compiled.
+ * @param argument The pseudo's argument.
+ * @param pseudos User-defined pseudo-classes.
+ * @returns Whether the selector list can read the context. `true` when it does
+ * not parse, so the caller stays on the safe side.
+ */
+function canNthOfReadContext(
+    argument: string,
+    pseudos: Record<string, unknown> | undefined,
+): boolean {
+    const ofMatch = argument.match(nthOfRegex);
+    if (!ofMatch) return false;
+
+    try {
+        return parse(ofMatch[2].trim()).some((selector) =>
+            selector.some((token) => canReadContext(token, pseudos)),
+        );
+    } catch {
+        return true;
     }
 }
 
