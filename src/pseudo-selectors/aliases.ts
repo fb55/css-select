@@ -20,9 +20,8 @@ const textControl = `input:not(${nonRequirableTypes},[type=checkbox i],[type=rad
  */
 const requirableInput = `input:not(${nonRequirableTypes})`;
 
-// Selects without an explicit selection; `size` above 1 makes a list box.
+// Selects without an explicit selection.
 const noneSelected = "select:not([multiple]):not(:has(> option[selected]))";
-const dropDown = ':not([size]), [size="0"], [size="1"]';
 
 /**
  * Aliases are pseudos that are expressed as selectors.
@@ -63,8 +62,8 @@ export const aliases: Record<string, string> = {
      */
     selected: `option:is(
         [selected],
-        ${noneSelected}:is(${dropDown}) > option:not([disabled], option:not([disabled]) + option, option:not([disabled]) ~ option),
-        ${noneSelected}:not(${dropDown}) > option:first-of-type
+        ${noneSelected}:not(:list-box) > option:not([disabled], option:not([disabled]) + option, option:not([disabled]) ~ option),
+        ${noneSelected}:list-box > option:first-of-type
     )`,
 
     checkbox: "[type=checkbox]",

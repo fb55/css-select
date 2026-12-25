@@ -873,6 +873,19 @@ describe(":selected with disabled options", () => {
         ]);
     });
 
+    it("should read `size` as a number, like HTML does", () => {
+        const options =
+            '<option id="d" disabled>D</option><option id="a">A</option>';
+        for (const size of ["0", "01", "", "x", "-2"]) {
+            expect(
+                selected(`<select size="${size}">${options}</select>`),
+            ).toStrictEqual(["a"]);
+        }
+        expect(selected(`<select size="02">${options}</select>`)).toStrictEqual(
+            ["d"],
+        );
+    });
+
     it("should keep an explicitly selected disabled option", () => {
         expect(
             selected(
