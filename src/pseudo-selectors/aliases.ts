@@ -46,7 +46,19 @@ export const aliases: Record<string, string> = {
 
     // https://html.spec.whatwg.org/multipage/semantics-other.html#selector-read-write
     "read-only": `:is([readonly], :disabled):is(textarea, ${textControl})`,
-    "read-write": `:not([readonly], :disabled):is(textarea, ${textControl})`,
+    /*
+     * Editing hosts are read-write as well. An invalid `contenteditable`
+     * value inherits instead of making the element a host, so only the
+     * empty, `true` and `plaintext-only` states are listed.
+     */
+    "read-write": `:is(
+        :not([readonly], :disabled):is(textarea, ${textControl}),
+        :is(
+            [contenteditable=""],
+            [contenteditable=true i],
+            [contenteditable=plaintext-only i]
+        ):not(input, textarea)
+    )`,
 
     // JQuery extensions
 
