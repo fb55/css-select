@@ -862,6 +862,17 @@ describe(":selected with disabled options", () => {
         ).toStrictEqual([]);
     });
 
+    it("should only skip them in drop-downs, not in list boxes", () => {
+        const options =
+            '<option id="d" disabled>D</option><option id="a">A</option>';
+        expect(selected(`<select size="1">${options}</select>`)).toStrictEqual([
+            "a",
+        ]);
+        expect(selected(`<select size="2">${options}</select>`)).toStrictEqual([
+            "d",
+        ]);
+    });
+
     it("should keep an explicitly selected disabled option", () => {
         expect(
             selected(
