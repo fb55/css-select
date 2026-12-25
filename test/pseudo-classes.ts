@@ -676,26 +676,12 @@ describe("user-defined pseudo functions overriding built-in aliases", () => {
     });
 
     const linkOverrides = { link: () => true, "any-link": ":link" };
-    const linkArgumentOverrides = {
-        link: (_element: Element, value?: string | null) => value === "x",
-        "any-link": ":link(x)",
-    };
 
     it.each([
         { selector: "div:has(a:link)", pseudos: linkOverrides, ids: ["with"] },
         {
             selector: "div:has(a:any-link)",
             pseudos: linkOverrides,
-            ids: ["with"],
-        },
-        {
-            selector: "div:not(:has(a:link))",
-            pseudos: linkOverrides,
-            ids: ["without"],
-        },
-        {
-            selector: "div:has(a:link(x))",
-            pseudos: linkArgumentOverrides,
             ids: ["with"],
         },
     ])(

@@ -78,11 +78,7 @@ function getNestedSelector<Node, ElementNode extends Node>(
     if (typeof userPseudo === "function") return [];
     if (token.data == null) {
         const alias =
-            typeof userPseudo === "string"
-                ? userPseudo
-                : Object.hasOwn(aliases, token.name)
-                  ? aliases[token.name]
-                  : undefined;
+            typeof userPseudo === "string" ? userPseudo : aliases[token.name];
         return typeof alias === "string" ? parse(alias) : [];
     }
     const ofMatch =

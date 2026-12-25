@@ -57,11 +57,7 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
     }
 
     const stringPseudo =
-        typeof userPseudo === "string"
-            ? userPseudo
-            : Object.hasOwn(aliases, name)
-              ? aliases[name]
-              : undefined;
+        typeof userPseudo === "string" ? userPseudo : aliases[name];
 
     if (typeof stringPseudo === "string") {
         if (data != null) {
