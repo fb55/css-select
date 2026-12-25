@@ -839,3 +839,58 @@ describe(":read-only and :read-write", () => {
         ]);
     });
 });
+
+const selected = (html: string) =>
+    CSSselect.selectAll<AnyNode, Element>(":checked", parseDocument(html)).map(
+        (element) => element.attribs["id"],
+    );
+
+describe(":selected with disabled options", () => {
+    it("should skip disabled options when picking the default", () => {
+        expect(
+            selected(
+                '<select><option disabled>Pick one</option><option disabled>-</option><option id="a">A</option><option>B</option></select>',
+            ),
+        ).toStrictEqual(["a"]);
+        expect(
+            selected(
+                '<select><optgroup disabled><option>Old</option></optgroup><option id="a">A</option></select>',
+            ),
+        ).toStrictEqual(["a"]);
+        expect(
+            selected("<select><option disabled>A</option></select>"),
+        ).toStrictEqual([]);
+    });
+
+    it("should only skip them in drop-downs, not in list boxes", () => {
+        const options =
+            '<option id="d" disabled>D</option><option id="a">A</option>';
+        expect(selected(`<select size="1">${options}</select>`)).toStrictEqual([
+            "a",
+        ]);
+        expect(selected(`<select size="2">${options}</select>`)).toStrictEqual([
+            "d",
+        ]);
+    });
+
+    it("should read `size` as a number, like HTML does", () => {
+        const options =
+            '<option id="d" disabled>D</option><option id="a">A</option>';
+        for (const size of ["0", "01", "", "x", "-2"]) {
+            expect(
+                selected(`<select size="${size}">${options}</select>`),
+            ).toStrictEqual(["a"]);
+        }
+        expect(selected(`<select size="02">${options}</select>`)).toStrictEqual(
+            ["d"],
+        );
+    });
+
+    it("should keep an explicitly selected disabled option", () => {
+        expect(
+            selected(
+                '<select><option id="a" disabled selected>A</option><option>B</option></select>',
+            ),
+        ).toStrictEqual(["a"]);
+    });
+});

@@ -18,6 +18,13 @@ const documentWhitespaceRegex = /^[ \t\r\n]*$/;
 // While filters are precompiled, pseudos get called when they are needed
 /** Runtime pseudo selector implementations. */
 export const pseudos: Record<string, Pseudo> = {
+    // A `select` whose `size` parses to more than 1; "01" or "" do not count.
+    "list-box"(element, { adapter }) {
+        const size = adapter.getAttributeValue(element, "size") ?? "";
+        // HTML ignores trailing text, which `Number()` would reject.
+        // eslint-disable-next-line unicorn/prefer-number-coercion
+        return Number.parseInt(size, 10) > 1;
+    },
     empty(element, { adapter }) {
         const children = adapter.getChildren(element);
         return (

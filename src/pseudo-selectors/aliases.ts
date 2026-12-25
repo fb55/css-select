@@ -20,6 +20,9 @@ const textControl = `input:not(${nonRequirableTypes},[type=checkbox i],[type=rad
  */
 const requirableInput = `input:not(${nonRequirableTypes})`;
 
+// Selects without an explicit selection.
+const noneSelected = "select:not([multiple]):not(:has(> option[selected]))";
+
 /**
  * Aliases are pseudos that are expressed as selectors.
  */
@@ -52,13 +55,16 @@ export const aliases: Record<string, string> = {
 
     /**
      * `:selected` matches option elements that have the `selected` attribute,
-     * or are the first option element in a select element that does not have
-     * the `multiple` attribute and does not have any option elements with the
-     * `selected` attribute.
+     * or are the first non-disabled option element in a select element that does
+     * not have the `multiple` attribute and does not have any option elements
+     * with the `selected` attribute.
      * @see https://html.spec.whatwg.org/multipage/form-elements.html#concept-option-selectedness
      */
-    selected:
-        "option:is([selected], select:not([multiple]):not(:has(> option[selected])) > :first-of-type)",
+    selected: `option:is(
+        [selected],
+        ${noneSelected}:not(:list-box) > option:not([disabled], option:not([disabled]) + option, option:not([disabled]) ~ option),
+        ${noneSelected}:list-box > option:first-of-type
+    )`,
 
     checkbox: "[type=checkbox]",
     file: "[type=file]",
