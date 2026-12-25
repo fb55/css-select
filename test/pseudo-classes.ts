@@ -675,6 +675,48 @@ describe("user-defined pseudo functions overriding built-in aliases", () => {
         ).toStrictEqual(["native"]);
     });
 
+    const linkOverrides = { link: () => true, "any-link": ":link" };
+    const linkArgumentOverrides = {
+        link: (_element: Element, value?: string | null) => value === "x",
+        "any-link": ":link(x)",
+    };
+
+    it.each([
+        { selector: "div:has(a:link)", pseudos: linkOverrides, ids: ["with"] },
+        {
+            selector: "div:has(a:any-link)",
+            pseudos: linkOverrides,
+            ids: ["with"],
+        },
+        {
+            selector: "div:not(:has(a:link))",
+            pseudos: linkOverrides,
+            ids: ["without"],
+        },
+        {
+            selector: "div:has(a:link(x))",
+            pseudos: linkArgumentOverrides,
+            ids: ["with"],
+        },
+    ])(
+        "should not follow the alias a function replaces in $selector",
+        ({ selector, pseudos, ids }) => {
+            const dom = parseDocument(
+                '<div id="with"><a href="/a"></a></div><div id="without"></div>',
+            );
+
+            for (const isCacheResults of [true, false]) {
+                expect(
+                    CSSselect.selectAll<AnyNode, Element>(selector, dom, {
+                        relativeSubselectors: true,
+                        cacheResults: isCacheResults,
+                        pseudos,
+                    }).map((element) => element.attribs["id"]),
+                ).toStrictEqual(ids);
+            }
+        },
+    );
+
     it("should support parameterized function overrides on built-in aliases", () => {
         const dom = parseDocument(
             '<a id="a" href="/a" data-kind="custom"></a><a id="b" href="/b" data-kind="other"></a>',
