@@ -14,46 +14,7 @@
         "indentWidth": 4
     },
     "linter": {
-        "rules": {
-            "preset": "recommended",
-            "suspicious": {
-                "noAssignInExpressions": "off",
-                "noConstantBinaryExpressions": "error",
-                "useAwait": "error"
-            },
-            "complexity": {
-                "noUselessStringConcat": "error",
-                "noUselessUndefined": "error",
-                "useSimplifiedLogicExpression": "error",
-                "useWhile": "error"
-            },
-            "performance": {
-                "useTopLevelRegex": "error"
-            },
-            "style": {
-                "noInferrableTypes": "error",
-                "noNegationElse": "error",
-                "noUnusedTemplateLiteral": "error",
-                "noUselessElse": "error",
-                "noYodaExpression": "error",
-                "useAsConstAssertion": "error",
-                "useCollapsedElseIf": "error",
-                "useCollapsedIf": "error",
-                "useConsistentArrayType": "error",
-                "useConsistentArrowReturn": "error",
-                "useConsistentMemberAccessibility": "error",
-                "useConsistentObjectDefinitions": "error",
-                "useConsistentTypeDefinitions": "error",
-                "useDefaultParameterLast": "error",
-                "useExplicitLengthCheck": "error",
-                "useFilenamingConvention": "error",
-                "useNumberNamespace": "error",
-                "useNumericSeparators": "error",
-                "useObjectSpread": "error",
-                "useShorthandAssign": "error",
-                "useUnifiedTypeSignatures": "error"
-            }
-        }
+        "enabled": false
     },
     "assist": {
         "actions": {
@@ -62,41 +23,6 @@
             }
         }
     },
-    "overrides": [
-        {
-            "includes": ["**/*.test.ts", "**/*.spec.ts", "test/**/*.ts"],
-            "linter": {
-                "rules": {
-                    "suspicious": {
-                        "noDeprecatedImports": "off",
-                        "noMisplacedAssertion": "off",
-                        "noSkippedTests": "off"
-                    }
-                }
-            },
-            "javascript": {
-                "globals": [
-                    "jest",
-                    "describe",
-                    "it",
-                    "beforeEach",
-                    "afterEach",
-                    "expect",
-                    "vi"
-                ]
-            }
-        },
-        {
-            "includes": ["**/*.ts", "**/*.cts", "**/*.mts", "**/*.tsx"],
-            "linter": {
-                "rules": {
-                    "complexity": {
-                        "useLiteralKeys": "off"
-                    }
-                }
-            }
-        }
-    ],
     "html": {
         "formatter": {
             "selfCloseVoidElements": "always"

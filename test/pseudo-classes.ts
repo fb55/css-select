@@ -12,7 +12,7 @@ const dom = parseDOM(
 /**
  * Parse a document, keeping each template's content in a document below it,
  * as the parse5 adapter does.
- * @param html Markup to parse.
+ * @param html - Markup to parse.
  */
 function parseTemplates(html: string): Document {
     const dom = parseDocument(html);
@@ -876,7 +876,7 @@ describe(":lang", () => {
 
 /**
  * Returns which of `:read-only` and `:read-write` match an element in `html`.
- * @param html Markup to parse.
+ * @param html - Markup to parse.
  */
 function matchedPseudos(html: string): string[] {
     const dom = parseDocument(html);

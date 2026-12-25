@@ -14,12 +14,12 @@ import type {
 
 /**
  * Compile a single selector token.
- * @param next Matcher to run after this matcher succeeds.
- * @param selector Selector used to match elements.
- * @param options Options that control this operation.
- * @param context Context nodes used to scope selector matching.
- * @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
- * @param hasScope Whether the selector contains `:scope`.
+ * @param next - Matcher to run after this matcher succeeds.
+ * @param selector - Selector used to match elements.
+ * @param options - Options that control this operation.
+ * @param context - Context nodes used to scope selector matching.
+ * @param hasExpensiveSubselector - Whether the selector contains expensive subselectors.
+ * @param hasScope - Whether the selector contains `:scope`.
  */
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -192,7 +192,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
         case SelectorType.Adjacent: {
             if (adapter.prevElementSibling) {
                 return function isAdjacent(element: ElementNode): boolean {
-                    // biome-ignore lint/style/noNonNullAssertion: checked by if statement
+                    // oxlint-disable-next-line typescript/no-non-null-assertion -- Checked by the `if` statement.
                     const previous = adapter.prevElementSibling!(element);
                     return previous != null && next(previous);
                 };

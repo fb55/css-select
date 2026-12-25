@@ -6,14 +6,13 @@ import * as helper from "./helper.js";
 let document = helper.getDocument("sizzle.html");
 
 export function loadDocument(): helper.SimpleDocument {
-    // eslint-disable-next-line unicorn/no-top-level-assignment-in-function -- Reset the shared fixture before each test.
     document = helper.getDocument("sizzle.html");
     return document;
 }
 
 /**
  * Returns an array of elements with the given IDs
- * @param ids Element IDs to resolve in the test fixture.
+ * @param ids - Element IDs to resolve in the test fixture.
  * @example q("main", "foo", "bar")
  * @returns Elements with IDs matching the provided order.
  */

@@ -119,8 +119,8 @@ export function findOne<Node, ElementNode extends Node>(
 
 /**
  * Get all element siblings after the provided node.
- * @param element Element candidate being tested.
- * @param adapter Adapter implementation used for DOM operations.
+ * @param element - Element candidate being tested.
+ * @param adapter - Adapter implementation used for DOM operations.
  */
 export function getNextSiblings<Node, ElementNode extends Node>(
     element: Node,
@@ -139,8 +139,8 @@ export function getNextSiblings<Node, ElementNode extends Node>(
 
 /**
  * Get the parent element of a node.
- * @param node Node to inspect.
- * @param adapter Adapter implementation used for DOM operations.
+ * @param node - Node to inspect.
+ * @param adapter - Adapter implementation used for DOM operations.
  */
 export function getElementParent<Node, ElementNode extends Node>(
     node: ElementNode,

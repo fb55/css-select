@@ -146,7 +146,7 @@ export const subselects: Record<string, Subselect> = {
 
         // If `compiled` is `trueFunc`, we can skip this.
         if (context && compiled !== boolbase.trueFunc) {
-            // eslint-disable-next-line func-style -- A declaration loses the narrowing of `context`.
+            // oxlint-disable-next-line func-style -- A declaration loses the narrowing of `context`.
             const hasOneFrom = (element: ElementNode, elements: Node[]) => {
                 context[0] = element;
                 try {
