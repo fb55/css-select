@@ -3,7 +3,10 @@ import type { Selector } from "css-what";
 /**
  * Selector token used internally by css-select.
  */
-export type InternalSelector = Selector | { type: "_flexibleDescendant" };
+export type InternalSelector =
+    | Selector
+    | { type: "_flexibleDescendant" }
+    | { type: "_hasAnchor" };
 
 /**
  * Predicate function for element matching.
@@ -195,6 +198,8 @@ export interface InternalOptions<Node, ElementNode extends Node>
     extends Options<Node, ElementNode> {
     adapter: Adapter<Node, ElementNode>;
     equals: (a: Node, b: Node) => boolean;
+    /** Mutable single-element holder for the current `:has()` anchor. */
+    hasAnchor?: Node[] | undefined;
 }
 
 /**

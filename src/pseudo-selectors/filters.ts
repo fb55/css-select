@@ -164,16 +164,29 @@ export const filters: Record<string, Filter> = {
         options: InternalOptions<Node, ElementNode>,
         context?: Node[],
     ): CompiledQuery<ElementNode> {
-        const { equals } = options;
+        const { adapter, equals } = options;
 
         if (!context || context.length === 0) {
             // Equivalent to :root
             return filters["root"](next, rule, options);
         }
 
+        if (!context.some((node) => adapter.isTag(node))) {
+            /*
+             * No element in the context. A node that holds children, like a
+             * Document, means :root. A text or comment node matches nothing.
+             * Check the children when matching, as a Document can be filled
+             * after the query is compiled.
+             */
+            const isRoot = filters["root"](next, rule, options);
+            return (element) =>
+                context.some((node) => adapter.getChildren(node).length > 0) &&
+                isRoot(element);
+        }
+
         if (context.length === 1) {
-            // NOTE: can't be unpacked, as :has uses this for side-effects
-            return (element) => equals(context[0], element) && next(element);
+            const [scope] = context;
+            return (element) => equals(scope, element) && next(element);
         }
 
         return (element) => context.includes(element) && next(element);

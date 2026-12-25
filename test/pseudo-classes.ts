@@ -1,3 +1,4 @@
+import { parse } from "css-what";
 import { type AnyNode, Document, Element, isTag } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
@@ -463,7 +464,7 @@ describe(":has", () => {
     );
 
     it.each([true, false])(
-        "should not match the :has anchor with the first compound of its argument, unless :scope is explicit (cacheResults: %s)",
+        "should not match the :has anchor with the first compound of its argument (cacheResults: %s)",
         (cacheResults) => {
             const [outer] = parseDocument(
                 '<div class="c"><span class="b c"><input disabled></span></div>',
@@ -478,10 +479,18 @@ describe(":has", () => {
                 const selector = ":has(:is(.c .b) :disabled)";
                 expect(CSSselect.is(outer, selector, options)).toBe(true);
                 expect(CSSselect.is(anchor, selector, options)).toBe(false);
-                // An explicit :scope keeps its inclusive descendant step.
+                // Without a query scope, :scope matches :root (`outer`), not the :has anchor.
                 expect(
                     CSSselect.is(anchor, ":has(:scope .c :disabled)", options),
-                ).toBe(true);
+                ).toBe(false);
+                // Outside :has(), an explicit :scope with an array context keeps its inclusive descendant step.
+                expect(
+                    CSSselect.selectAll(
+                        ":scope .c :disabled",
+                        [anchor],
+                        options,
+                    ),
+                ).toHaveLength(1);
             }
         },
     );
@@ -526,6 +535,201 @@ describe(":has", () => {
         expect(calls).toBeLessThan(2 * depth * depth);
     });
 
+    it.each([true, false])(
+        "should resolve explicit :scope inside :has() against the query scope, not the :has anchor (cacheResults: %s)",
+        (cacheResults) => {
+            const document = parseDocument(
+                '<div id="m"><div class="a" id="s"><i class="a" id="i"><b class="b"></b></i></div></div>',
+            );
+            const [root, section, inner] = CSSselect.selectAll<
+                AnyNode,
+                Element
+            >("#m, #s, #i", document);
+
+            const isMatch = (
+                selector: string,
+                scope: Element,
+                element: Element,
+            ) =>
+                CSSselect.compile<AnyNode, Element>(
+                    selector,
+                    { xmlMode: false, relativeSelector: false, cacheResults },
+                    scope,
+                )(element);
+
+            expect(isMatch(":has(:scope .b)", inner, inner)).toBe(false);
+            expect(isMatch(":has(:scope .b)", inner, section)).toBe(true);
+            expect(isMatch(":has(:scope .b)", inner, root)).toBe(true);
+            expect(isMatch(":has(> :scope)", inner, section)).toBe(true);
+            expect(isMatch(":has(> :scope)", inner, root)).toBe(false);
+            expect(isMatch(":has(.a :scope)", inner, root)).toBe(true);
+            expect(isMatch(":has(.a :scope)", inner, section)).toBe(false);
+            expect(isMatch(":has(:scope)", inner, section)).toBe(true);
+            expect(isMatch(":has(:scope)", inner, inner)).toBe(false);
+
+            // Without a query scope, :scope matches :root, which cannot be a descendant of any element.
+            expect(
+                CSSselect.compile<AnyNode, Element>(".a:has(:scope .b)", {
+                    xmlMode: false,
+                    cacheResults,
+                })(section),
+            ).toBe(false);
+            expect(
+                CSSselect.compile<AnyNode, Element>(":has(:scope)", {
+                    xmlMode: false,
+                    cacheResults,
+                })(root),
+            ).toBe(false);
+
+            // Scoped queries never match the scope element itself via :has(:scope ...).
+            for (const selector of [
+                ":scope:has(:scope)",
+                ":scope:has(:scope .b)",
+                ":scope:has(> :scope)",
+            ]) {
+                expect(
+                    CSSselect.selectAll(selector, [section], { cacheResults }),
+                ).toStrictEqual([]);
+            }
+            expect(
+                CSSselect.selectAll(":scope .a:has(:scope .b)", [root], {
+                    cacheResults,
+                }),
+            ).toStrictEqual([]);
+            expect(
+                CSSselect.selectAll(".a:has(:scope .b)", document, {
+                    cacheResults,
+                }),
+            ).toStrictEqual([]);
+            // A Document context matches like :root in a nested :scope.
+            expect(
+                CSSselect.selectAll(".a:has(:is(:scope .b))", document, {
+                    cacheResults,
+                }),
+            ).toStrictEqual([section, inner]);
+            // A Document filled after compiling still counts as having children.
+            const lateDocument = parseDocument("");
+            const lateQuery = CSSselect.compile<AnyNode, Element>(
+                ".a:has(:is(:scope .b))",
+                { cacheResults },
+                [lateDocument],
+            );
+            const [lateRoot] = parseDocument(
+                '<div class="a"><p class="b"></p></div>',
+            ).children as Element[];
+            DomUtils.appendChild(lateDocument, lateRoot);
+            expect(lateQuery(lateRoot)).toBe(true);
+            // A text or comment node as the context matches nothing.
+            for (const node of parseDocument("<!--c-->t").children) {
+                expect(
+                    CSSselect.compile<AnyNode, Element>(
+                        ".a:has(:is(:scope .b))",
+                        { cacheResults },
+                        [node],
+                    )(section),
+                ).toBe(false);
+                expect(
+                    CSSselect.compile<AnyNode, Element>(
+                        ":scope",
+                        { cacheResults },
+                        [node],
+                    )(root),
+                ).toBe(false);
+            }
+
+            // Explicit :scope inside :is() within :has() still matches against the query scope.
+            expect(isMatch(":has(:is(:scope .b))", inner, inner)).toBe(true);
+            expect(isMatch(":has(:is(:scope .b))", section, inner)).toBe(true);
+            expect(
+                CSSselect.compile<AnyNode, Element>(".a:has(:is(:scope .b))", {
+                    xmlMode: false,
+                    cacheResults,
+                })(section),
+            ).toBe(true);
+
+            /*
+             * Leading sibling combinators with :scope test next siblings of the :has anchor,
+             * while :scope + .c requires :scope to be a descendant of the :has anchor.
+             */
+            const siblingsDocument = parseDocument(
+                '<div id="outer"><span id="first"></span><span id="second" class="c"></span><span id="third"></span></div>',
+            );
+            const [outer, first, second, third] = CSSselect.selectAll<
+                AnyNode,
+                Element
+            >("#outer, #first, #second, #third", siblingsDocument);
+
+            expect(isMatch(":has(+ :scope)", second, first)).toBe(true);
+            expect(isMatch(":has(+ :scope)", third, first)).toBe(false);
+            expect(isMatch(":has(~ :scope)", third, first)).toBe(true);
+            expect(isMatch(":has(+ :scope)", first, first)).toBe(false);
+            expect(isMatch(":has(:scope + .c)", first, outer)).toBe(true);
+            expect(isMatch(":has(:scope + .c)", first, first)).toBe(false);
+            // Mixed alternatives: a non-sibling :scope branch must not match a next sibling.
+            expect(isMatch(":has(+ .missing, :scope)", second, first)).toBe(
+                false,
+            );
+            expect(isMatch(":has(+ .missing, :scope)", first, outer)).toBe(
+                true,
+            );
+
+            // Nested :has() preserves the outer query scope while keeping separate anchors.
+            expect(isMatch(":has(> .a:has(> :scope))", inner, root)).toBe(true);
+            expect(isMatch(":has(> .a:has(> :scope))", inner, section)).toBe(
+                false,
+            );
+
+            // With relativeSubselectors enabled, explicit :scope still refers to the query scope.
+            const isRelativeMatch = (
+                selector: string,
+                scope: Element,
+                element: Element,
+            ) =>
+                CSSselect.compile<AnyNode, Element>(
+                    selector,
+                    {
+                        xmlMode: false,
+                        relativeSelector: false,
+                        relativeSubselectors: true,
+                        cacheResults,
+                    },
+                    scope,
+                )(element);
+
+            expect(isRelativeMatch(":has(:scope .b)", inner, inner)).toBe(
+                false,
+            );
+            expect(isRelativeMatch(":has(:scope .b)", inner, section)).toBe(
+                true,
+            );
+            expect(isRelativeMatch(":has(> :scope)", inner, section)).toBe(
+                true,
+            );
+            expect(isRelativeMatch(":has(:is(:scope .b))", inner, inner)).toBe(
+                true,
+            );
+            expect(
+                isRelativeMatch(":has(:is(:scope .b))", section, inner),
+            ).toBe(true);
+
+            // Cached descendant results after expensive subselectors reset per :has anchor.
+            const cachedDocument = parseDocument(
+                '<div id="s"><i id="i">x<b class="b"></b></i></div>',
+            );
+            const [cachedSection, cachedInner] = CSSselect.selectAll<
+                AnyNode,
+                Element
+            >("#s, #i", cachedDocument);
+            const compiled = CSSselect.compile<AnyNode, Element>(
+                ":has(:scope:contains(x) .b)",
+                { relativeSelector: false, cacheResults },
+                cachedInner,
+            );
+            expect(compiled(cachedSection)).toBe(true);
+            expect(compiled(cachedInner)).toBe(false);
+        },
+    );
+
     it("should cache :has if applicable", () => {
         const dom = parseDocument(`
             <div>
@@ -555,6 +759,33 @@ describe(":has", () => {
         expect(
             CSSselect.selectAll<AnyNode, Element>(compiled, dom),
         ).toHaveLength(1);
+    });
+
+    it("should not change the result when a parsed selector is reused", () => {
+        const dom = parseDocument(
+            '<div id="child"><span></span></div><div id="next"></div><p></p>',
+        );
+
+        for (const [selector, id] of [
+            ["div:has(> span)", "child"],
+            ["div:has(+ p)", "next"],
+            ["div:has(span)", "child"],
+        ]) {
+            for (const isRelative of [false, true]) {
+                const options = { relativeSubselectors: isRelative };
+                const parsed = parse(selector);
+
+                for (let run = 0; run < 3; run++) {
+                    expect(
+                        CSSselect.selectAll<AnyNode, Element>(
+                            parsed,
+                            dom,
+                            options,
+                        ).map((element) => element.attribs["id"]),
+                    ).toStrictEqual([id]);
+                }
+            }
+        }
     });
 });
 

@@ -8,7 +8,6 @@ import {
     isTraversal,
     sortRules,
 } from "./helpers/selectors.js";
-import { PLACEHOLDER_ELEMENT } from "./pseudo-selectors/subselects.js";
 import type {
     CompiledQuery,
     InternalOptions,
@@ -19,6 +18,9 @@ import type {
 const DESCENDANT_TOKEN: Selector = { type: SelectorType.Descendant };
 const FLEXIBLE_DESCENDANT_TOKEN: InternalSelector = {
     type: "_flexibleDescendant",
+};
+const HAS_ANCHOR_TOKEN: InternalSelector = {
+    type: "_hasAnchor",
 };
 const SCOPE_TOKEN: Selector = {
     type: SelectorType.Pseudo,
@@ -32,15 +34,38 @@ const SCOPE_TOKEN: Selector = {
  */
 function absolutize<Node, ElementNode extends Node>(
     token: InternalSelector[][],
-    { adapter }: InternalOptions<Node, ElementNode>,
-    context?: Node[],
+    { adapter, hasAnchor }: InternalOptions<Node, ElementNode>,
+    context: Node[] | undefined,
+    isHasSubselector: boolean,
 ) {
+    if (isHasSubselector || hasAnchor) {
+        for (const t of token) {
+            if (t.length === 0) {
+                continue;
+            }
+            if (isTraversal(t[0]) && t[0].type !== SelectorType.Descendant) {
+                // Don't continue in else branch
+            } else if (
+                hasAnchor &&
+                (isHasSubselector || !t.some(hasScopePseudo))
+            ) {
+                if (t[0].type !== SelectorType.Descendant) {
+                    t.unshift(DESCENDANT_TOKEN);
+                }
+            } else {
+                continue;
+            }
+
+            t.unshift(HAS_ANCHOR_TOKEN);
+        }
+        return;
+    }
+
     // TODO Use better check if the context is a document
     const hasContext = !!context?.every(
         (element) =>
-            element === PLACEHOLDER_ELEMENT ||
-            (adapter.isTag(element) &&
-                getElementParent(element, adapter) !== null),
+            adapter.isTag(element) &&
+            getElementParent(element, adapter) !== null,
     );
 
     for (const t of token) {
@@ -62,17 +87,20 @@ function absolutize<Node, ElementNode extends Node>(
 
 /**
  * Compile a parsed selector token into an executable query function.
- * @param token Selector token(s) to compile.
+ * @param selector Selector token(s) to compile. The lists of tokens are left as they are.
  * @param options Options that control this operation.
  * @param compilationContext Compilation context for relative selector handling.
  * @param isHasSubselector Whether this is the outer selector of a :has pseudo.
  */
 export function compileToken<Node, ElementNode extends Node>(
-    token: InternalSelector[][],
+    selector: InternalSelector[][],
     options: InternalOptions<Node, ElementNode>,
     compilationContext?: Node[] | Node,
     isHasSubselector = false,
 ): CompiledQuery<ElementNode> {
+    // Sort and anchor copies of the lists, so that compiling twice gives the same result.
+    const token = selector.map((rules) => [...rules]);
+
     for (const rules of token) {
         sortRules(rules);
     }
@@ -89,7 +117,7 @@ export function compileToken<Node, ElementNode extends Node>(
 
     // Check if the selector is relative
     if (options.relativeSelector !== false) {
-        absolutize(token, options, finalContext);
+        absolutize(token, options, finalContext, isHasSubselector);
     } else if (token.some((t) => t.length > 0 && isTraversal(t[0]))) {
         throw new Error(
             "Relative selectors are not allowed when the `relativeSelector` option is disabled, or in nested selectors unless `relativeSubselectors` is enabled",
@@ -105,13 +133,16 @@ export function compileToken<Node, ElementNode extends Node>(
     combineLoop: for (const rules of token) {
         if (rules.length >= 2) {
             const [first, second] = rules;
+            const isScope =
+                first.type === SelectorType.Pseudo && first.name === "scope";
+            const isAnchor = first.type === "_hasAnchor";
 
-            if (first.type !== SelectorType.Pseudo || first.name !== "scope") {
+            if (!(isScope || isAnchor)) {
                 // Ignore
             } else if (
-                isArrayContext &&
-                // Only the anchor the outer :has selector adds is excluded.
-                !(isHasSubselector && first === SCOPE_TOKEN) &&
+                ((isScope && isArrayContext) ||
+                    // Only the anchor the outer :has selector adds is excluded.
+                    (isAnchor && !isHasSubselector)) &&
                 second.type === SelectorType.Descendant
             ) {
                 rules[1] = FLEXIBLE_DESCENDANT_TOKEN;
@@ -125,7 +156,6 @@ export function compileToken<Node, ElementNode extends Node>(
 
         let next = rootFunction;
         let hasExpensiveSubselector = false;
-        const hasScope = rules.some(hasScopePseudo);
 
         for (const rule of rules) {
             next = compileGeneralSelector(
@@ -135,7 +165,6 @@ export function compileToken<Node, ElementNode extends Node>(
                 finalContext,
                 compileToken,
                 hasExpensiveSubselector,
-                hasScope,
             );
 
             const quality = getQuality(rule);

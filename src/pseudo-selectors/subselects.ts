@@ -9,7 +9,7 @@ import { aliases } from "./aliases.js";
 import { nthOfRegex } from "./filters.js";
 
 /** Used as a placeholder for :has. Will be replaced with the actual element. */
-export const PLACEHOLDER_ELEMENT = {};
+const PLACEHOLDER_ELEMENT = {};
 
 type Subselect = <Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -127,7 +127,7 @@ export const subselects: Record<string, Subselect> = {
         next: CompiledQuery<ElementNode>,
         subselect: Selector[][],
         options: InternalOptions<Node, ElementNode>,
-        _context: Node[] | undefined,
+        context: Node[] | undefined,
         compileToken: CompileToken<Node, ElementNode>,
     ): CompiledQuery<ElementNode> {
         const { adapter } = options;
@@ -136,12 +136,13 @@ export const subselects: Record<string, Subselect> = {
         copiedOptions.relativeSelector = true;
 
         // With `relativeSubselectors`, nested selectors are relative to the element too.
-        const context =
+        const hasAnchor =
             options.relativeSubselectors ||
             subselect.some((s) => s.some(isTraversal))
                 ? // Used as a placeholder. Will be replaced with the actual element.
                   [PLACEHOLDER_ELEMENT as unknown as ElementNode]
                 : undefined;
+        copiedOptions.hasAnchor = hasAnchor;
         const shouldSkipCache = isContextDependent(subselect, options);
 
         const compiled = compileToken(subselect, copiedOptions, context, true);
@@ -151,14 +152,15 @@ export const subselects: Record<string, Subselect> = {
         }
 
         // If `compiled` is `trueFunc`, we can skip this.
-        if (context && compiled !== boolbase.trueFunc) {
+        if (hasAnchor && compiled !== boolbase.trueFunc) {
             const hasOneFrom = (element: ElementNode, elements: Node[]) => {
-                context[0] = element;
+                hasAnchor[0] = element;
                 try {
                     return findOne(compiled, elements, options) !== null;
                 } finally {
                     // Don't keep the last checked element's document alive.
-                    context[0] = PLACEHOLDER_ELEMENT as unknown as ElementNode;
+                    hasAnchor[0] =
+                        PLACEHOLDER_ELEMENT as unknown as ElementNode;
                 }
             };
 
