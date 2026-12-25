@@ -827,6 +827,34 @@ describe(":read-only and :read-write", () => {
         ).toStrictEqual(["editable"]);
     });
 
+    /*
+     * Editing hosts are read-write, per the HTML definition linked in
+     * aliases.ts. Invalid values inherit, so they are not hosts on their own.
+     */
+    it.each([
+        "<div contenteditable></div>",
+        '<div contenteditable=""></div>',
+        '<div contenteditable="true"></div>',
+        '<div contenteditable="TRUE"></div>',
+        '<div contenteditable="plaintext-only"></div>',
+    ])("should treat %s as read-write", (html) => {
+        expect(matchedPseudos(html)).toStrictEqual([":read-write"]);
+    });
+
+    it.each([
+        '<div contenteditable="false"></div>',
+        '<div contenteditable="bogus"></div>',
+        "<div></div>",
+    ])("should not treat %s as read-write", (html) => {
+        expect(matchedPseudos(html)).toStrictEqual([]);
+    });
+
+    it("should not let contenteditable override a readonly input", () => {
+        expect(
+            matchedPseudos('<input readonly contenteditable="true">'),
+        ).toStrictEqual([":read-only"]);
+    });
+
     it("should treat a disabled textarea as read-only", () => {
         expect(matchedPseudos("<textarea></textarea>")).toStrictEqual([
             ":read-write",
