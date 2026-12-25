@@ -839,3 +839,34 @@ describe(":read-only and :read-write", () => {
         ]);
     });
 });
+
+const selected = (html: string) =>
+    CSSselect.selectAll<AnyNode, Element>(":checked", parseDocument(html)).map(
+        (element) => element.attribs["id"],
+    );
+
+describe(":selected with disabled options", () => {
+    it("should skip disabled options when picking the default", () => {
+        expect(
+            selected(
+                '<select><option disabled>Pick one</option><option disabled>-</option><option id="a">A</option><option>B</option></select>',
+            ),
+        ).toStrictEqual(["a"]);
+        expect(
+            selected(
+                '<select><optgroup disabled><option>Old</option></optgroup><option id="a">A</option></select>',
+            ),
+        ).toStrictEqual(["a"]);
+        expect(
+            selected("<select><option disabled>A</option></select>"),
+        ).toStrictEqual([]);
+    });
+
+    it("should keep an explicitly selected disabled option", () => {
+        expect(
+            selected(
+                '<select><option id="a" disabled selected>A</option><option>B</option></select>',
+            ),
+        ).toStrictEqual(["a"]);
+    });
+});
