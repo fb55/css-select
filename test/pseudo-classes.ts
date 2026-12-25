@@ -399,6 +399,36 @@ describe(":has", () => {
         ).toHaveLength(1);
     });
 
+    it.each([true, false])(
+        "should match a template's children with function overrides of a built-in alias (cacheResults: %s)",
+        (cacheResults) => {
+            const dom = parseDocument(
+                '<div><template><button data-mark="x"></button></template></div>',
+            );
+            const selectNames = (
+                selector: string,
+                isDisabled: (element: Element, mark?: string | null) => boolean,
+            ) =>
+                CSSselect.selectAll<AnyNode, Element>(selector, dom, {
+                    relativeSubselectors: true,
+                    cacheResults,
+                    pseudos: { disabled: isDisabled },
+                }).map((element) => element.name);
+
+            expect(
+                selectNames("*:has(button:disabled)", (element) =>
+                    Object.hasOwn(element.attribs, "data-mark"),
+                ),
+            ).toStrictEqual(["template"]);
+            expect(
+                selectNames(
+                    "*:has(button:disabled(x))",
+                    (element, mark) => element.attribs["data-mark"] === mark,
+                ),
+            ).toStrictEqual(["template"]);
+        },
+    );
+
     it.each([
         {
             selector: ".p:has(+ .a:not(.b))",
@@ -610,6 +640,66 @@ describe(":required", () => {
                 (element) => element.attribs["id"],
             ),
         ).toEqual(["text", "checkbox", "file", "unknown", "select"]);
+    });
+});
+
+describe("user-defined pseudo functions overriding built-in aliases", () => {
+    it("should invoke a function override instead of the built-in alias", () => {
+        const dom = parseDocument(
+            '<button id="custom" data-disabled="1"></button><button id="native" disabled></button>',
+        );
+        const options = {
+            pseudos: {
+                disabled: (element: Element) =>
+                    element.attribs["data-disabled"] === "1",
+            },
+        };
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(
+                ":disabled",
+                dom,
+                options,
+            ).map((element) => element.attribs["id"]),
+        ).toStrictEqual(["custom"]);
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(":enabled", dom, options).map(
+                (element) => element.attribs["id"],
+            ),
+        ).toStrictEqual(["native"]);
+    });
+
+    it("should support parameterized function overrides on built-in aliases", () => {
+        const dom = parseDocument(
+            '<a id="a" href="/a" data-kind="custom"></a><a id="b" href="/b" data-kind="other"></a>',
+        );
+        const options = {
+            pseudos: {
+                link: (element: Element, kind?: string | null) =>
+                    element.attribs["data-kind"] === kind,
+            },
+        };
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(
+                ":link(custom)",
+                dom,
+                options,
+            ).map((element) => element.attribs["id"]),
+        ).toStrictEqual(["a"]);
+
+        expect(() => CSSselect.compile(":link", options)).toThrow(
+            "Pseudo-class :link requires an argument",
+        );
+
+        expect(() =>
+            CSSselect.compile(":disabled(foo)", {
+                pseudos: {
+                    disabled: (element: Element) => element.name === "button",
+                },
+            }),
+        ).toThrow("Pseudo-class :disabled doesn't have any arguments");
     });
 });
 

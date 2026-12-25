@@ -75,9 +75,18 @@ function getNestedSelector<Node, ElementNode extends Node>(
         pseudos && Object.hasOwn(pseudos, token.name)
             ? pseudos[token.name]
             : undefined;
-    if (token.data == null) {
+    if (token.data == null || typeof userPseudo === "function") {
+        /*
+         * Function overrides are judged by the alias they replace, with or
+         * without an argument: caching `:has()` for them can miss matches
+         * among a `<template>`'s children.
+         */
         const alias =
-            typeof userPseudo === "string" ? userPseudo : aliases[token.name];
+            typeof userPseudo === "string"
+                ? userPseudo
+                : Object.hasOwn(aliases, token.name)
+                  ? aliases[token.name]
+                  : undefined;
         return typeof alias === "string" ? parse(alias) : [];
     }
     const ofMatch =
