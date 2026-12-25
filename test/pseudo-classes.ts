@@ -1,3 +1,5 @@
+import * as boolbase from "boolbase";
+import { parse, type Selector, SelectorType } from "css-what";
 import { type AnyNode, Document, Element, isTag } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
@@ -461,6 +463,65 @@ describe(":has", () => {
             }
         },
     );
+
+    it.each([
+        [":has(:is(*, :scope), + p)", ["a", "w"]],
+        [":has(:is(:not(zz), :scope), :scope + p)", ["a", "w"]],
+        ["p + :has(:is(:not(zz), :scope), :scope + p)", ["w"]],
+    ])(
+        "should search next siblings only with the sibling selectors of a list (%s)",
+        (selector, ids) => {
+            const dom = parseDocument(
+                '<p id="a"></p><p id="b"></p><div id="w"><p id="c"></p></div>',
+            );
+
+            expect(
+                CSSselect.selectAll<AnyNode, Element>(selector, dom).map(
+                    (element) => element.attribs["id"],
+                ),
+            ).toStrictEqual(ids);
+        },
+    );
+
+    it("should not write to boolbase.falseFunc when a sibling group cannot match", () => {
+        CSSselect.compile(":has(:not(*), + :not(*))");
+
+        expect(boolbase.falseFunc).not.toHaveProperty("shouldTestNextSiblings");
+    });
+
+    it("should search the children with sibling selectors", () => {
+        const dom = parseDocument(
+            '<section><div id="a"><b></b></div><p id="b"></p><zz></zz></section>',
+        );
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(
+                "[id]:has(+ p < section b, :is(zz, :scope))",
+                dom,
+            ).map((element) => element.attribs["id"]),
+        ).toStrictEqual(["a"]);
+    });
+
+    it("should accept an empty selector in a list with sibling selectors", () => {
+        const dom = parseDocument(
+            '<p id="a"></p><p id="b"></p><div id="w"><p id="c"></p></div>',
+        );
+        const selector: Selector[][] = [
+            [
+                {
+                    type: SelectorType.Pseudo,
+                    name: "has",
+                    data: [[], ...parse(":is(*, :scope), + p")],
+                },
+            ],
+        ];
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(selector, dom).map(
+                (element) => element.attribs["id"],
+            ),
+        ).toStrictEqual(["a", "w"]);
+    });
 
     it.each([true, false])(
         "should not match the :has anchor with the first compound of its argument, unless :scope is explicit (cacheResults: %s)",
