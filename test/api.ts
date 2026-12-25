@@ -1,5 +1,5 @@
 import * as boolbase from "boolbase";
-import { AttributeAction, SelectorType } from "css-what";
+import { AttributeAction, parse, SelectorType } from "css-what";
 import { type AnyNode, type Element, isTag } from "domhandler";
 import * as DomUtils from "domutils";
 import { parseDocument } from "htmlparser2";
@@ -484,6 +484,91 @@ describe("API", () => {
                     quirksMode: true,
                     pseudos: { foo: "#fOO" },
                 }),
+            ).toHaveLength(1);
+        });
+
+        it("should respect lowerCaseTags: false when xmlMode is disabled", () => {
+            const mixedCaseDom = parseDocument(
+                "<svg><linearGradient></linearGradient></svg>",
+                { lowerCaseTags: false },
+            );
+
+            expect(
+                CSSselect.selectAll("linearGradient", mixedCaseDom, {
+                    lowerCaseTags: false,
+                }),
+            ).toHaveLength(1);
+            expect(
+                CSSselect.selectAll("lineargradient", mixedCaseDom, {
+                    lowerCaseTags: false,
+                }),
+            ).toHaveLength(0);
+            expect(
+                CSSselect.selectAll("svg:has(linearGradient)", mixedCaseDom, {
+                    xmlMode: false,
+                    lowerCaseTags: false,
+                }),
+            ).toHaveLength(1);
+            expect(CSSselect.selectAll("SVG", mixedCaseDom)).toHaveLength(1);
+            expect(
+                CSSselect.selectAll("SVG", mixedCaseDom, {
+                    xmlMode: true,
+                    lowerCaseTags: true,
+                }),
+            ).toHaveLength(1);
+        });
+
+        it("should respect lowerCaseAttributeNames: false when xmlMode is disabled", () => {
+            const mixedCaseDom = parseDocument(
+                '<svg><linearGradient viewBox="0 0 10 10" type="TEXT"></linearGradient></svg>',
+                { lowerCaseTags: false, lowerCaseAttributeNames: false },
+            );
+
+            expect(
+                CSSselect.selectAll("[viewBox]", mixedCaseDom, {
+                    lowerCaseAttributeNames: false,
+                }),
+            ).toHaveLength(1);
+            expect(
+                CSSselect.selectAll("[viewbox]", mixedCaseDom, {
+                    lowerCaseAttributeNames: false,
+                }),
+            ).toHaveLength(0);
+            expect(
+                CSSselect.selectAll(
+                    'svg:has([viewBox="0 0 10 10"])',
+                    mixedCaseDom,
+                    { xmlMode: false, lowerCaseAttributeNames: false },
+                ),
+            ).toHaveLength(1);
+            expect(
+                CSSselect.selectAll('[type="text"]', mixedCaseDom, {
+                    lowerCaseAttributeNames: false,
+                }),
+            ).toHaveLength(1);
+            expect(
+                CSSselect.selectAll('[TYPE="TEXT"]', mixedCaseDom, {
+                    xmlMode: true,
+                    lowerCaseAttributeNames: true,
+                }),
+            ).toHaveLength(1);
+        });
+
+        it("should not mutate parsed attribute selector names when lower-casing", () => {
+            const mixedCaseDom = parseDocument(
+                '<svg><linearGradient viewBox="0 0 10 10"></linearGradient></svg>',
+                { lowerCaseTags: false, lowerCaseAttributeNames: false },
+            );
+            const parsed = parse("[viewBox]");
+
+            expect(CSSselect.selectAll(parsed, mixedCaseDom)).toHaveLength(0);
+            expect(
+                CSSselect.selectAll(parsed, mixedCaseDom, {
+                    lowerCaseAttributeNames: false,
+                }),
+            ).toHaveLength(1);
+            expect(
+                CSSselect.selectAll(parsed, mixedCaseDom, { xmlMode: true }),
             ).toHaveLength(1);
         });
     });

@@ -50,10 +50,16 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 );
             }
 
-            if (!options.xmlMode || options.lowerCaseAttributeNames) {
-                selector.name = selector.name.toLowerCase();
+            let attribute = selector;
+
+            if (options.lowerCaseAttributeNames ?? !options.xmlMode) {
+                const lowerName = selector.name.toLowerCase();
+                if (lowerName !== selector.name) {
+                    attribute = { ...selector, name: lowerName };
+                }
             }
-            return attributeRules[selector.action](next, selector, options);
+
+            return attributeRules[attribute.action](next, attribute, options);
         }
         case SelectorType.Pseudo: {
             return compilePseudoSelector(
@@ -74,7 +80,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
 
             let { name } = selector;
 
-            if (!options.xmlMode || options.lowerCaseTags) {
+            if (options.lowerCaseTags ?? !options.xmlMode) {
                 name = name.toLowerCase();
             }
 
