@@ -5,6 +5,7 @@ import {
     SelectorType,
     type Traversal,
 } from "css-what";
+
 import type { InternalSelector } from "../types.js";
 
 /**

@@ -6,6 +6,7 @@ import type {
 } from "domhandler";
 import { isCDATA, isTag, isText } from "domhandler";
 import * as DomUtils from "domutils";
+
 import { compileToken } from "./compile.js";
 import { findAll, findOne, getNextSiblings } from "./helpers/querying.js";
 import type {

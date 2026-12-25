@@ -1,5 +1,6 @@
 import * as boolbase from "boolbase";
 import { parse, type Selector, SelectorType } from "css-what";
+
 import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";

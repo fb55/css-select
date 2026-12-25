@@ -6,6 +6,7 @@ import { type AnyNode, type Element, isTag } from "domhandler";
 import * as DomUtils from "domutils";
 import { parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
+
 import * as CSSselect from "../src/index.js";
 
 const location = { hash: "" };

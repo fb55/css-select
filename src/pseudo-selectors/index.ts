@@ -14,6 +14,7 @@
  */
 
 import { type PseudoSelector, parse } from "css-what";
+
 import type { CompiledQuery, InternalOptions } from "../types.js";
 import { aliases } from "./aliases.js";
 import { filters } from "./filters.js";

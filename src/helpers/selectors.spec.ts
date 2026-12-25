@@ -4,6 +4,7 @@ import { isTag } from "domhandler";
 import * as DomUtils from "domutils";
 import { parseDocument } from "htmlparser2";
 import { describe, expect, it, vi } from "vitest";
+
 import { compile, selectAll } from "../index.js";
 import { sortRules } from "./selectors.js";
 

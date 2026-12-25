@@ -1,5 +1,6 @@
 import * as boolbase from "boolbase";
 import { type Selector, SelectorType, type TagSelector } from "css-what";
+
 import { compileGeneralSelector } from "./general.js";
 import { getElementParent } from "./helpers/querying.js";
 import {
