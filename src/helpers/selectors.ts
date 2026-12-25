@@ -3,9 +3,11 @@ import {
     AttributeAction,
     type AttributeSelector,
     isTraversal as isTraversalBase,
+    parse,
     SelectorType,
     type Traversal,
 } from "css-what";
+import { nthOfRegex } from "../pseudo-selectors/filters.js";
 import type { InternalSelector } from "../types.js";
 
 /**
@@ -166,4 +168,41 @@ export function hasScopePseudo(t: InternalSelector): boolean {
             (Array.isArray(t.data) &&
                 t.data.some((data) => data.some(hasScopePseudo))))
     );
+}
+
+/**
+ * Whether a token depends on `:scope`, including a `:scope` written in the
+ * string `of S` argument of `:nth-child()` or `:nth-last-child()`.
+ *
+ * `hasScopePseudo` only looks at array `data`. It stays unchanged because
+ * absolutizing relative selectors relies on that narrower check.
+ * @param token Selector token under inspection.
+ */
+export function hasScopeDependency(token: InternalSelector): boolean {
+    if (hasScopePseudo(token)) {
+        return true;
+    }
+    if (token.type !== SelectorType.Pseudo) {
+        return false;
+    }
+    if (Array.isArray(token.data)) {
+        return token.data.some((group) => group.some(hasScopeDependency));
+    }
+    if (
+        typeof token.data !== "string" ||
+        (token.name !== "nth-child" && token.name !== "nth-last-child")
+    ) {
+        return false;
+    }
+    const ofMatch = token.data.match(nthOfRegex);
+    if (!ofMatch) {
+        return false;
+    }
+    try {
+        return parse(ofMatch[2].trim()).some((group) =>
+            group.some(hasScopeDependency),
+        );
+    } catch {
+        return false;
+    }
 }

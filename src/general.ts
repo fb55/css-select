@@ -9,6 +9,17 @@ import type {
     InternalSelector,
 } from "./types.js";
 
+function isObjectIdentity(value: unknown): value is object {
+    return (
+        (typeof value === "object" && value !== null) ||
+        typeof value === "function"
+    );
+}
+
+function isWeakMapKey(value: unknown): boolean {
+    return isObjectIdentity(value) || typeof value === "symbol";
+}
+
 /*
  * All available rules
  */
@@ -116,20 +127,38 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             const anchorContext = hasScope ? context : undefined;
             let cachedAnchor: WeakRef<object> | undefined;
             return function isCachedDescendant(element: ElementNode): boolean {
-                if (
-                    anchorContext &&
-                    anchorContext[0] !== cachedAnchor?.deref()
-                ) {
-                    // @ts-expect-error `Node` is not extending object
-                    cachedAnchor = new WeakRef(anchorContext[0]);
-                    // @ts-expect-error `ElementNode` is not extending object
-                    resultCache = new WeakMap();
+                if (anchorContext) {
+                    const anchor = anchorContext[0];
+                    if (!isObjectIdentity(anchor)) {
+                        /*
+                         * Primitive anchors cannot be held by WeakRef.
+                         * Drop the cache so a later :has() anchor cannot reuse it.
+                         */
+                        cachedAnchor = undefined;
+                        // @ts-expect-error `ElementNode` is not extending object
+                        resultCache = new WeakMap();
+                    } else if (anchor !== cachedAnchor?.deref()) {
+                        cachedAnchor = new WeakRef(anchor);
+                        // @ts-expect-error `ElementNode` is not extending object
+                        resultCache = new WeakMap();
+                    }
                 }
 
                 let current: ElementNode | null = element;
                 let result: { matches: boolean } | undefined;
 
                 while ((current = getElementParent(current, adapter))) {
+                    /*
+                     * Numbers, strings and other primitives are valid adapter nodes,
+                     * but they cannot be WeakMap keys.
+                     */
+                    if (!isWeakMapKey(current)) {
+                        if (next(current)) {
+                            return true;
+                        }
+                        continue;
+                    }
+
                     const cached = resultCache.get(current);
 
                     if (cached === undefined) {

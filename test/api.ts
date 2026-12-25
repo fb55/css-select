@@ -494,6 +494,74 @@ describe("API", () => {
             },
         );
 
+        it("should match multi-traversal selectors on numeric node ids", () => {
+            // 1(a) > 2(b) > 3(c). Numbers are valid adapter nodes, but not WeakMap keys.
+            const nodes: Record<
+                number,
+                { name: string; parent: number | null }
+            > = {
+                1: { name: "a", parent: null },
+                2: { name: "b", parent: 1 },
+                3: { name: "c", parent: 2 },
+            };
+            const adapter: Adapter<number, number> = {
+                isTag: (node): node is number => typeof node === "number",
+                getName: (node) => nodes[node].name,
+                getParent: (node) => nodes[node].parent,
+                getChildren: (node) =>
+                    Object.keys(nodes)
+                        .map(Number)
+                        .filter((id) => nodes[id].parent === node),
+                getSiblings: (node) => [node],
+                getAttributeValue: () => "",
+                hasAttrib: () => false,
+                removeSubsets: (nodes) => nodes,
+                getText: () => "",
+            };
+
+            const query = CSSselect.compile<number, number>("a b c", {
+                adapter,
+            });
+            expect(query(3)).toBe(true);
+            expect(query(2)).toBe(false);
+
+            const scoped = CSSselect.compile<number, number>(":scope b c", {
+                adapter,
+            });
+            expect(scoped(3)).toBe(true);
+        });
+
+        it("should not reuse a descendant cache across :has() anchors when :scope is in nth-child of", () => {
+            const [root] = parseDocument(
+                '<div id="outer"><i id="a"></i><div id="inner"><i id="b"><b><c><em id="e"></em></c></b></i></div></div>',
+            ).children as Element[];
+            const selector = "div:has(* :is(i:nth-child(1 of :scope > i) b c))";
+            const divs: Element[] = [];
+            const walk = (node: Element): void => {
+                if (node.name === "div") {
+                    divs.push(node);
+                }
+                for (const child of node.children) {
+                    if (isTag(child)) {
+                        walk(child);
+                    }
+                }
+            };
+            walk(root);
+
+            const cached = CSSselect.compile(selector);
+            const uncached = CSSselect.compile(selector, {
+                cacheResults: false,
+            });
+            const outer = divs.find((div) => div.attribs["id"] === "outer");
+            const inner = divs.find((div) => div.attribs["id"] === "inner");
+
+            expect(outer && uncached(outer)).toBe(false);
+            expect(inner && uncached(inner)).toBe(true);
+            expect(outer && cached(outer)).toBe(false);
+            expect(inner && cached(inner)).toBe(true);
+        });
+
         it("should skip caching results if asked to", () => {
             const [dom] = parseDocument('<div id="foo"><i><b></b></i></div>')
                 .children as Element[];

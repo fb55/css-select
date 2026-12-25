@@ -4,6 +4,7 @@ import { compileGeneralSelector } from "./general.js";
 import { getElementParent } from "./helpers/querying.js";
 import {
     getQuality,
+    hasScopeDependency,
     hasScopePseudo,
     isTraversal,
     sortRules,
@@ -129,7 +130,7 @@ export function compileToken<Node, ElementNode extends Node>(
             if (isTraversal(rule)) {
                 traversalCount++;
             } else {
-                hasScope ||= hasScopePseudo(rule);
+                hasScope ||= hasScopeDependency(rule);
             }
         }
 
