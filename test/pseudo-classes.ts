@@ -607,6 +607,18 @@ describe(":has", () => {
                     cacheResults,
                 }),
             ).toStrictEqual([section, inner]);
+            // A Document filled after compiling still counts as having children.
+            const lateDocument = parseDocument("");
+            const lateQuery = CSSselect.compile<AnyNode, Element>(
+                ".a:has(:is(:scope .b))",
+                { cacheResults },
+                [lateDocument],
+            );
+            const [lateRoot] = parseDocument(
+                '<div class="a"><p class="b"></p></div>',
+            ).children as Element[];
+            DomUtils.appendChild(lateDocument, lateRoot);
+            expect(lateQuery(lateRoot)).toBe(true);
             // A text or comment node as the context matches nothing.
             for (const node of parseDocument("<!--c-->t").children) {
                 expect(

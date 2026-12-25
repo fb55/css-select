@@ -175,10 +175,13 @@ export const filters: Record<string, Filter> = {
             /*
              * No element in the context. A node that holds children, like a
              * Document, means :root. A text or comment node matches nothing.
+             * Check the children when matching, as a Document can be filled
+             * after the query is compiled.
              */
-            return context.some((node) => adapter.getChildren(node).length > 0)
-                ? filters["root"](next, rule, options)
-                : boolbase.falseFunc;
+            const isRoot = filters["root"](next, rule, options);
+            return (element) =>
+                context.some((node) => adapter.getChildren(node).length > 0) &&
+                isRoot(element);
         }
 
         if (context.length === 1) {
