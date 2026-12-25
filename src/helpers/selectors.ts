@@ -7,8 +7,9 @@ import {
     SelectorType,
     type Traversal,
 } from "css-what";
+import { aliases } from "../pseudo-selectors/aliases.js";
 import { nthOfRegex } from "../pseudo-selectors/filters.js";
-import type { InternalSelector } from "../types.js";
+import type { InternalOptions, InternalSelector } from "../types.js";
 
 /**
  * Check whether a selector token performs traversal.
@@ -177,8 +178,14 @@ export function hasScopePseudo(t: InternalSelector): boolean {
  * `hasScopePseudo` only looks at array `data`. It stays unchanged because
  * absolutizing relative selectors relies on that narrower check.
  * @param token Selector token under inspection.
+ * @param options Options whose pseudo aliases can introduce a scope dependency.
+ * @param seenAliases Alias names already expanded, to stop alias cycles.
  */
-export function hasScopeDependency(token: InternalSelector): boolean {
+export function hasScopeDependency<Node, ElementNode extends Node>(
+    token: InternalSelector,
+    options?: Pick<InternalOptions<Node, ElementNode>, "pseudos">,
+    seenAliases?: Set<string>,
+): boolean {
     if (hasScopePseudo(token)) {
         return true;
     }
@@ -186,9 +193,41 @@ export function hasScopeDependency(token: InternalSelector): boolean {
         return false;
     }
     if (Array.isArray(token.data)) {
-        return token.data.some((group) => group.some(hasScopeDependency));
+        return token.data.some((group) =>
+            group.some((nested) =>
+                hasScopeDependency(nested, options, seenAliases),
+            ),
+        );
     }
+
+    const userPseudo =
+        options?.pseudos && Object.hasOwn(options.pseudos, token.name)
+            ? options.pseudos[token.name]
+            : undefined;
+
+    // Argument-free string aliases compile as :is(), so :scope inside them counts.
+    if (token.data == null) {
+        const alias =
+            typeof userPseudo === "string" ? userPseudo : aliases[token.name];
+        if (typeof alias !== "string" || seenAliases?.has(token.name)) {
+            return false;
+        }
+        const nextSeen = new Set(seenAliases);
+        nextSeen.add(token.name);
+        try {
+            return parse(alias).some((group) =>
+                group.some((nested) =>
+                    hasScopeDependency(nested, options, nextSeen),
+                ),
+            );
+        } catch {
+            return false;
+        }
+    }
+
+    // An overridden :nth-child() does not interpret its of-selector argument.
     if (
+        userPseudo !== undefined ||
         typeof token.data !== "string" ||
         (token.name !== "nth-child" && token.name !== "nth-last-child")
     ) {
@@ -200,7 +239,9 @@ export function hasScopeDependency(token: InternalSelector): boolean {
     }
     try {
         return parse(ofMatch[2].trim()).some((group) =>
-            group.some(hasScopeDependency),
+            group.some((nested) =>
+                hasScopeDependency(nested, options, seenAliases),
+            ),
         );
     } catch {
         return false;

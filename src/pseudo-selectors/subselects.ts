@@ -43,7 +43,7 @@ function isContextDependent<Node, ElementNode extends Node>(
             ((isNested ? sel.some(isTraversal) : isTraversal(sel[0])) ||
                 sel.some(
                     (t) =>
-                        hasScopeDependency(t) ||
+                        hasScopeDependency(t, options) ||
                         (!!options.relativeSubselectors &&
                             isContextDependent(
                                 getNestedSelector(t, options),

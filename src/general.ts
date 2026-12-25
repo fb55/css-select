@@ -17,7 +17,11 @@ function isObjectIdentity(value: unknown): value is object {
 }
 
 function isWeakMapKey(value: unknown): boolean {
-    return isObjectIdentity(value) || typeof value === "symbol";
+    return (
+        isObjectIdentity(value) ||
+        // Registered symbols are rejected by WeakMap, unlike unique symbols.
+        (typeof value === "symbol" && Symbol.keyFor(value) === undefined)
+    );
 }
 
 /*
@@ -154,6 +158,9 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                      */
                     if (!isWeakMapKey(current)) {
                         if (next(current)) {
+                            if (result) {
+                                result.matches = true;
+                            }
                             return true;
                         }
                         continue;

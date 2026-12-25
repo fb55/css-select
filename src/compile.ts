@@ -130,7 +130,7 @@ export function compileToken<Node, ElementNode extends Node>(
             if (isTraversal(rule)) {
                 traversalCount++;
             } else {
-                hasScope ||= hasScopeDependency(rule);
+                hasScope ||= hasScopeDependency(rule, options);
             }
         }
 
