@@ -71,7 +71,10 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
         return subselects[name](next, data, options, context, compileToken);
     }
 
-    const userPseudo = options.pseudos?.[name];
+    const userPseudo =
+        options.pseudos && Object.hasOwn(options.pseudos, name)
+            ? options.pseudos[name]
+            : undefined;
 
     const stringPseudo =
         typeof userPseudo === "string" ? userPseudo : aliases[name];
@@ -121,7 +124,3 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
 
     throw new Error(`Unknown pseudo-class :${name}`);
 }
-
-export { aliases } from "./aliases.js";
-export { filters } from "./filters.js";
-export { pseudos } from "./pseudos.js";

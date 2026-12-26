@@ -1,3 +1,4 @@
+/* eslint-disable unicorn/prefer-includes-over-repeated-comparisons -- Keep selector quality comparisons allocation free. */
 import {
     AttributeAction,
     type AttributeSelector,
@@ -22,7 +23,10 @@ export function isTraversal(token: InternalSelector): token is Traversal {
  */
 export function sortRules(array: InternalSelector[]): void {
     const ratings = array.map(getQuality);
-    for (let index = 1; index < array.length; index++) {
+    // Insertion sort is quadratic; past eight moves per token, the built-in sort takes over.
+    let moves = 8 * array.length;
+
+    insertion: for (let index = 1; index < array.length; index++) {
         const procNew = ratings[index];
 
         if (procNew < 0) {
@@ -35,11 +39,40 @@ export function sortRules(array: InternalSelector[]): void {
             currentIndex > 0 && procNew < ratings[currentIndex - 1];
             currentIndex--
         ) {
+            if (--moves < 0) {
+                break insertion;
+            }
+
             const token = array[currentIndex];
             array[currentIndex] = array[currentIndex - 1];
             array[currentIndex - 1] = token;
             ratings[currentIndex] = ratings[currentIndex - 1];
             ratings[currentIndex - 1] = procNew;
+        }
+    }
+
+    if (moves < 0) {
+        /*
+         * No swap moves a token past a traversal or a token of equal quality,
+         * so a stable sort by compound, then quality, gives the same order.
+         */
+        let compound = 0;
+        const compounds: number[] = [];
+        const order: number[] = [];
+        for (let index = 0; index < array.length; index++) {
+            compounds.push(ratings[index] < 0 ? ++compound : compound);
+            order.push(index);
+        }
+        const tokens = [...array];
+
+        order.sort(
+            (a, b) => compounds[a] - compounds[b] || ratings[a] - ratings[b],
+        );
+
+        for (let index = 0; index < array.length; index++) {
+            if (order[index] !== index) {
+                array[index] = tokens[order[index]];
+            }
         }
     }
 }
@@ -126,11 +159,11 @@ export function getQuality(token: InternalSelector): number {
  * Check whether a token or nested token includes `:scope`.
  * @param t Selector token under inspection.
  */
-export function includesScopePseudo(t: InternalSelector): boolean {
+export function hasScopePseudo(t: InternalSelector): boolean {
     return (
         t.type === SelectorType.Pseudo &&
         (t.name === "scope" ||
             (Array.isArray(t.data) &&
-                t.data.some((data) => data.some(includesScopePseudo))))
+                t.data.some((data) => data.some(hasScopePseudo))))
     );
 }

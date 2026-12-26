@@ -21,6 +21,7 @@ import type {
  * @param context Context nodes used to scope selector matching.
  * @param compileToken Function used to compile nested selector tokens.
  * @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
+ * @param hasScope Whether the selector contains `:scope`.
  */
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -29,6 +30,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
     context: Node[] | undefined,
     compileToken: CompileToken<Node, ElementNode>,
     hasExpensiveSubselector: boolean,
+    hasScope: boolean,
 ): CompiledQuery<ElementNode> {
     const { adapter, equals, cacheResults } = options;
 
@@ -76,7 +78,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 name = name.toLowerCase();
             }
 
-            return function tag(element: ElementNode): boolean {
+            return function isTag(element: ElementNode): boolean {
                 return adapter.getName(element) === name && next(element);
             };
         }
@@ -88,7 +90,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 cacheResults === false ||
                 typeof WeakMap === "undefined"
             ) {
-                return function descendant(element: ElementNode): boolean {
+                return function isDescendant(element: ElementNode): boolean {
                     let current: ElementNode | null = element;
 
                     while ((current = getElementParent(current, adapter))) {
@@ -101,12 +103,29 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 };
             }
 
-            const resultCache = new WeakMap<
+            let resultCache = new WeakMap<
                 // @ts-expect-error `ElementNode` is not extending object
                 ElementNode,
                 { matches: boolean }
             >();
-            return function cachedDescendant(element: ElementNode): boolean {
+            /*
+             * In a `:has()` argument, `context[0]` is the element `:has()`
+             * checks. Only selectors with `:scope`, which `:has()` adds to
+             * its argument, depend on it.
+             */
+            const anchorContext = hasScope ? context : undefined;
+            let cachedAnchor: WeakRef<object> | undefined;
+            return function isCachedDescendant(element: ElementNode): boolean {
+                if (
+                    anchorContext &&
+                    anchorContext[0] !== cachedAnchor?.deref()
+                ) {
+                    // @ts-expect-error `Node` is not extending object
+                    cachedAnchor = new WeakRef(anchorContext[0]);
+                    // @ts-expect-error `ElementNode` is not extending object
+                    resultCache = new WeakMap();
+                }
+
                 let current: ElementNode | null = element;
                 let result: { matches: boolean } | undefined;
 
@@ -133,7 +152,9 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
         }
         case "_flexibleDescendant": {
             // Include element itself, only used while querying an array
-            return function flexibleDescendant(element: ElementNode): boolean {
+            return function isFlexibleDescendant(
+                element: ElementNode,
+            ): boolean {
                 let current: ElementNode | null = element;
 
                 do {
@@ -147,20 +168,20 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             };
         }
         case SelectorType.Parent: {
-            return function parent(element: ElementNode): boolean {
+            return function isParent(element: ElementNode): boolean {
                 return adapter
                     .getChildren(element)
                     .some((element) => adapter.isTag(element) && next(element));
             };
         }
         case SelectorType.Child: {
-            return function child(element: ElementNode): boolean {
+            return function isChild(element: ElementNode): boolean {
                 const parent = getElementParent(element, adapter);
                 return parent !== null && next(parent);
             };
         }
         case SelectorType.Sibling: {
-            return function sibling(element: ElementNode): boolean {
+            return function isSibling(element: ElementNode): boolean {
                 const siblings = adapter.getSiblings(element);
 
                 for (const currentSibling of siblings) {
@@ -177,14 +198,14 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
         }
         case SelectorType.Adjacent: {
             if (adapter.prevElementSibling) {
-                return function adjacent(element: ElementNode): boolean {
+                return function isAdjacent(element: ElementNode): boolean {
                     // biome-ignore lint/style/noNonNullAssertion: checked by if statement
                     const previous = adapter.prevElementSibling!(element);
                     return previous != null && next(previous);
                 };
             }
 
-            return function adjacent(element: ElementNode): boolean {
+            return function isAdjacent(element: ElementNode): boolean {
                 const siblings = adapter.getSiblings(element);
                 let lastElement: ElementNode | undefined;
 

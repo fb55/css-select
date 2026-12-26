@@ -83,6 +83,19 @@ describe("API", () => {
             ).toHaveLength(2);
         });
 
+        it("should search a non-element root's children and next siblings when a selector tests next siblings", () => {
+            const document = parseDocument("<p>1</p><p>2</p>");
+            expect(
+                CSSselect.selectAll("p, :scope + p", document),
+            ).toStrictEqual(document.children);
+
+            const [first, text, second] =
+                parseDocument("<p></p>text<p></p>").children;
+            expect(
+                CSSselect.selectAll(":scope + p", text, { context: first }),
+            ).toStrictEqual([second]);
+        });
+
         it("should support scoped selections relative to the root (#709)", () => {
             const document = parseDocument(`
                 <div class="parent">
@@ -104,6 +117,28 @@ describe("API", () => {
                     relativeSelector: false,
                 }),
             ).toBeNull();
+        });
+
+        it("should match a list of 20,000 selectors", () => {
+            const document = parseDocument("<a></a><b></b>");
+            expect(
+                CSSselect.selectAll(`${"z,".repeat(20_000)}b`, document),
+            ).toHaveLength(1);
+        });
+
+        it("should test a list's alternatives in order, up to the first match", () => {
+            const seen: string[] = [];
+            const record = (name: string, isMatch: boolean) => () => {
+                seen.push(name);
+                return isMatch;
+            };
+            const pseudos = {
+                a: record("a", false),
+                b: record("b", true),
+                c: record("c", true),
+            };
+            expect(CSSselect.is(dom, ":a, :b, :c", { pseudos })).toBe(true);
+            expect(seen).toStrictEqual(["a", "b"]);
         });
 
         it("cannot query element within template context, but still query template itself", () => {
@@ -133,6 +168,26 @@ describe("API", () => {
     });
 
     describe("errors", () => {
+        it.each([":constructor", ":toString", ":constructor(div)"])(
+            "should reject inherited pseudo name %s",
+            (selector) => {
+                expect(() => CSSselect.compile(selector)).toThrow(
+                    "Unknown pseudo-class",
+                );
+                expect(() =>
+                    CSSselect.compile(selector, { pseudos: {} }),
+                ).toThrow("Unknown pseudo-class");
+            },
+        );
+
+        it("should allow an own custom pseudo named constructor", () => {
+            expect(
+                CSSselect.is(dom, ":constructor", {
+                    pseudos: { constructor: () => true },
+                }),
+            ).toBe(true);
+        });
+
         it("should throw with a pseudo-element", () => {
             expect(() => CSSselect.compile("::after")).toThrow("not supported");
         });
@@ -283,7 +338,13 @@ describe("API", () => {
             expect(matches).toHaveLength(1);
             expect(matches[0].name).toBe("div");
 
-            matches = CSSselect.selectAll(":matches(> p)", [dom]);
+            expect(() => CSSselect.selectAll(":matches(> p)", [dom])).toThrow(
+                "`relativeSubselectors`",
+            );
+
+            matches = CSSselect.selectAll(":matches(> p)", [dom], {
+                relativeSubselectors: true,
+            });
             expect(matches).toHaveLength(1);
             expect(matches[0].name).toBe("p");
 
@@ -441,7 +502,7 @@ describe("API", () => {
         });
 
         it("should support isHovered", () => {
-            const dom = parseDocument(`${"<p>foo".repeat(10)}`)
+            const dom = parseDocument("<p>foo".repeat(10))
                 .children as Element[];
 
             const adapter = {
@@ -457,7 +518,7 @@ describe("API", () => {
         });
 
         it("should not match any elements if `isHovered` is not defined", () => {
-            const dom = parseDocument(`${"<p>foo".repeat(10)}`);
+            const dom = parseDocument("<p>foo".repeat(10));
             expect(CSSselect.selectAll("p:hover", dom)).toHaveLength(0);
         });
     });

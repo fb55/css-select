@@ -4,7 +4,7 @@ import { compileGeneralSelector } from "./general.js";
 import { getElementParent } from "./helpers/querying.js";
 import {
     getQuality,
-    includesScopePseudo,
+    hasScopePseudo,
     isTraversal,
     sortRules,
 } from "./helpers/selectors.js";
@@ -28,7 +28,7 @@ const SCOPE_TOKEN: Selector = {
 
 /*
  * CSS 4 Spec (Draft): 3.4.1. Absolutizing a Relative Selector
- * http://www.w3.org/TR/selectors4/#absolutizing
+ * https://www.w3.org/TR/selectors4/#absolutizing
  */
 function absolutize<Node, ElementNode extends Node>(
     token: InternalSelector[][],
@@ -50,7 +50,7 @@ function absolutize<Node, ElementNode extends Node>(
             t[0].type !== SelectorType.Descendant
         ) {
             // Don't continue in else branch
-        } else if (hasContext && !t.some(includesScopePseudo)) {
+        } else if (hasContext && !t.some(hasScopePseudo)) {
             t.unshift(DESCENDANT_TOKEN);
         } else {
             continue;
@@ -65,11 +65,13 @@ function absolutize<Node, ElementNode extends Node>(
  * @param token Selector token(s) to compile.
  * @param options Options that control this operation.
  * @param compilationContext Compilation context for relative selector handling.
+ * @param isHasSubselector Whether this is the outer selector of a :has pseudo.
  */
 export function compileToken<Node, ElementNode extends Node>(
     token: InternalSelector[][],
     options: InternalOptions<Node, ElementNode>,
     compilationContext?: Node[] | Node,
+    isHasSubselector = false,
 ): CompiledQuery<ElementNode> {
     for (const rules of token) {
         sortRules(rules);
@@ -90,12 +92,15 @@ export function compileToken<Node, ElementNode extends Node>(
         absolutize(token, options, finalContext);
     } else if (token.some((t) => t.length > 0 && isTraversal(t[0]))) {
         throw new Error(
-            "Relative selectors are not allowed when the `relativeSelector` option is disabled",
+            "Relative selectors are not allowed when the `relativeSelector` option is disabled, or in nested selectors unless `relativeSubselectors` is enabled",
         );
     }
 
     let shouldTestNextSiblings = false;
     let query: CompiledQuery<ElementNode> = boolbase.falseFunc;
+    // Three or more alternatives are tested in a loop; two match faster as one closure.
+    const alternatives: CompiledQuery<ElementNode>[] | undefined =
+        token.length > 2 ? [] : undefined;
 
     combineLoop: for (const rules of token) {
         if (rules.length >= 2) {
@@ -105,6 +110,8 @@ export function compileToken<Node, ElementNode extends Node>(
                 // Ignore
             } else if (
                 isArrayContext &&
+                // Only the anchor the outer :has selector adds is excluded.
+                !(isHasSubselector && first === SCOPE_TOKEN) &&
                 second.type === SelectorType.Descendant
             ) {
                 rules[1] = FLEXIBLE_DESCENDANT_TOKEN;
@@ -118,6 +125,7 @@ export function compileToken<Node, ElementNode extends Node>(
 
         let next = rootFunction;
         let hasExpensiveSubselector = false;
+        const hasScope = rules.some(hasScopePseudo);
 
         for (const rule of rules) {
             next = compileGeneralSelector(
@@ -127,6 +135,7 @@ export function compileToken<Node, ElementNode extends Node>(
                 finalContext,
                 compileToken,
                 hasExpensiveSubselector,
+                hasScope,
             );
 
             const quality = getQuality(rule);
@@ -146,7 +155,23 @@ export function compileToken<Node, ElementNode extends Node>(
             return rootFunction;
         }
 
-        query = query === boolbase.falseFunc ? next : or(query, next);
+        if (alternatives === undefined) {
+            query = query === boolbase.falseFunc ? next : or(query, next);
+        } else {
+            alternatives.push(next);
+        }
+    }
+
+    if (alternatives !== undefined && alternatives.length > 0) {
+        query =
+            alternatives.length === 1
+                ? alternatives[0]
+                : (element) => {
+                      for (const alternative of alternatives) {
+                          if (alternative(element)) return true;
+                      }
+                      return false;
+                  };
     }
 
     query.shouldTestNextSiblings = shouldTestNextSiblings;
