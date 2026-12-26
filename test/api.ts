@@ -520,7 +520,7 @@ describe("API", () => {
 
         it("should respect lowerCaseAttributeNames: false when xmlMode is disabled", () => {
             const mixedCaseDom = parseDocument(
-                '<svg><linearGradient viewBox="0 0 10 10" type="TEXT"></linearGradient></svg>',
+                '<svg><linearGradient viewBox="0 0 10 10" type="TEXT"></linearGradient></svg><input TYPE="TEXT" lin\u{212A}="A">',
                 { lowerCaseTags: false, lowerCaseAttributeNames: false },
             );
 
@@ -546,6 +546,18 @@ describe("API", () => {
                     lowerCaseAttributeNames: false,
                 }),
             ).toHaveLength(1);
+            expect(
+                CSSselect.selectAll<AnyNode, Element>(
+                    '[TYPE="text"]',
+                    mixedCaseDom,
+                    { lowerCaseAttributeNames: false },
+                ).map((element) => element.name),
+            ).toEqual(["input"]);
+            expect(
+                CSSselect.selectAll('[lin\u{212A}="a"]', mixedCaseDom, {
+                    lowerCaseAttributeNames: false,
+                }),
+            ).toHaveLength(0);
             expect(
                 CSSselect.selectAll('[TYPE="TEXT"]', mixedCaseDom, {
                     xmlMode: true,
