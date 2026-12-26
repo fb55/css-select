@@ -20,6 +20,11 @@ const textControl = `input:not(${nonRequirableTypes},[type=checkbox i],[type=rad
  */
 const requirableInput = `input:not(${nonRequirableTypes})`;
 
+const disabledByFieldset = `:is(
+    fieldset[disabled] > :not(legend:first-of-type),
+    fieldset[disabled] > :not(legend:first-of-type) *
+)`;
+
 /**
  * Aliases are pseudos that are expressed as selectors.
  */
@@ -33,9 +38,10 @@ export const aliases: Record<string, string> = {
 
     // https://html.spec.whatwg.org/multipage/scripting.html#disabled-elements
     disabled: `:is(
-        :is(button, input, select, textarea, optgroup, option)[disabled],
+        :is(button, input, select, textarea, optgroup, option, fieldset)[disabled],
         optgroup[disabled] > option,
-        fieldset[disabled]:not(fieldset[disabled] legend:first-of-type *)
+        :is(button, input, select, textarea, fieldset)${disabledByFieldset},
+        :is(optgroup, option):is(select[disabled] *, select${disabledByFieldset} *)
     )`,
     enabled:
         ":is(button, input, select, textarea, optgroup, option, fieldset):not(:disabled)",
