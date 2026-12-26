@@ -4,7 +4,7 @@ import type {
     Element as DomHandlerElement,
     AnyNode as DomHandlerNode,
 } from "domhandler";
-import { isTag } from "domhandler";
+import { isCDATA, isTag, isText } from "domhandler";
 import * as DomUtils from "domutils";
 import { compileToken } from "./compile.js";
 import { findAll, findOne, getNextSiblings } from "./helpers/querying.js";
@@ -17,9 +17,36 @@ import type {
     Query,
 } from "./types.js";
 
+/**
+ * Read a node's browser `textContent`. Unlike `DomUtils.textContent`, this
+ * skips the document the parse5 adapter keeps as a `<template>`'s content.
+ * @param node Node to read.
+ */
+function readTextContent(node: DomHandlerNode): string {
+    let text = "";
+    const stack: (DomHandlerNode | undefined)[] = [node];
+
+    while (stack.length > 0) {
+        const current = stack.pop();
+
+        if (current === undefined) {
+            continue;
+        }
+        if (isText(current)) {
+            text += current.data;
+        } else if (isTag(current) || isCDATA(current)) {
+            // Reversed, so the first child is read first.
+            for (let index = current.children.length - 1; index >= 0; index--) {
+                stack.push(current.children[index]);
+            }
+        }
+    }
+    return text;
+}
+
 const isEqualDefault = <Node>(a: Node, b: Node) => a === b;
 const defaultOptions: InternalOptions<DomHandlerNode, DomHandlerElement> = {
-    adapter: { ...DomUtils, isTag },
+    adapter: { ...DomUtils, isTag, getText: readTextContent },
     equals: isEqualDefault,
 };
 
@@ -124,8 +151,16 @@ export function prepareContext<Node, ElementNode extends Node>(
     /*
      * Add siblings if the query requires them.
      * See https://github.com/fb55/css-select/pull/43#issuecomment-225414692
+     * A non-element root, such as a document, is skipped by the search, so
+     * its children are searched, followed by its next siblings.
      */
     if (shouldTestNextSiblings) {
+        if (!(Array.isArray(elements) || adapter.isTag(elements))) {
+            return [
+                ...adapter.getChildren(elements),
+                ...getNextSiblings(elements, adapter),
+            ];
+        }
         elements = appendNextSiblings(elements, adapter);
     }
 

@@ -9,7 +9,7 @@ import type { CompiledQuery, InternalOptions } from "./types.js";
  * https://github.com/slevithan/xregexp/blob/95eeebeb8fac8754d54eafe2b4743661ac1cf028/src/xregexp.js#L794
  */
 const reChars = /[-[\]{}()*+?.,\\^$|#\s]/g;
-const whitespaceRe = /\s/;
+const whitespaceRe = /[\t\n\f\r ]/;
 function escapeRegex(value: string): string {
     return value.replace(reChars, "\\$&");
 }
@@ -146,12 +146,12 @@ export const attributeRules: Record<
     element(next, data, options) {
         const { adapter } = options;
         const { name, value } = data;
-        if (whitespaceRe.test(value)) {
+        if (!value || whitespaceRe.test(value)) {
             return boolbase.falseFunc;
         }
 
         const regex = new RegExp(
-            `(?:^|\\s)${escapeRegex(value)}(?:$|\\s)`,
+            `(?:^|${whitespaceRe.source})${escapeRegex(value)}(?:$|${whitespaceRe.source})`,
             shouldIgnoreCase(data, options) ? "i" : "",
         );
 

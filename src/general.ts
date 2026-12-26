@@ -21,6 +21,7 @@ import type {
  * @param context Context nodes used to scope selector matching.
  * @param compileToken Function used to compile nested selector tokens.
  * @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
+ * @param hasScope Whether the selector contains `:scope`.
  */
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -29,6 +30,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
     context: Node[] | undefined,
     compileToken: CompileToken<Node, ElementNode>,
     hasExpensiveSubselector: boolean,
+    hasScope: boolean,
 ): CompiledQuery<ElementNode> {
     const { adapter, equals, cacheResults } = options;
 
@@ -101,12 +103,29 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 };
             }
 
-            const resultCache = new WeakMap<
+            let resultCache = new WeakMap<
                 // @ts-expect-error `ElementNode` is not extending object
                 ElementNode,
                 { matches: boolean }
             >();
+            /*
+             * In a `:has()` argument, `context[0]` is the element `:has()`
+             * checks. Only selectors with `:scope`, which `:has()` adds to
+             * its argument, depend on it.
+             */
+            const anchorContext = hasScope ? context : undefined;
+            let cachedAnchor: WeakRef<object> | undefined;
             return function isCachedDescendant(element: ElementNode): boolean {
+                if (
+                    anchorContext &&
+                    anchorContext[0] !== cachedAnchor?.deref()
+                ) {
+                    // @ts-expect-error `Node` is not extending object
+                    cachedAnchor = new WeakRef(anchorContext[0]);
+                    // @ts-expect-error `ElementNode` is not extending object
+                    resultCache = new WeakMap();
+                }
+
                 let current: ElementNode | null = element;
                 let result: { matches: boolean } | undefined;
 

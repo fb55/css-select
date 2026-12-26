@@ -149,11 +149,20 @@ All options are optional.
   `false`, selectors won't be
   [absolutized](http://www.w3.org/TR/selectors4/#absolutizing) and selectors can
   test for parent elements outside of the `context`.
+- `relativeSubselectors`: By default, selectors nested in `:is()`, `:where()`,
+  `:not()` and `:nth-child(… of S)` are matched against the whole document, as
+  in browsers. If enabled, nested selectors within a relative selector
+  (including the argument of `:has()`) are relative too, and can start with a
+  traversal (eg. `:is(> p)`). Default: `false`.
 - `cacheResults`: Allow css-select to cache results for some selectors,
   sometimes greatly improving querying performance. Disable this if your
   document can change in between queries with the same compiled selector.
   Default: `true`.
-- `pseudos`: A map of pseudo-class names to functions or strings.
+- `pseudos`: A map of pseudo-class names to functions or strings. Functions
+  must have no side effects and return the same answer for the same element
+  and arguments during a query, and across queries with the same compiled
+  selector while `cacheResults` is on: css-select may skip calls whose answer
+  it already knows.
 
 #### Custom Adapters
 
@@ -301,9 +310,3 @@ _As defined by CSS 4 and / or jQuery._
 ---
 
 License: BSD-2-Clause
-
-## Security contact information
-
-To report a security vulnerability, please use the
-[Tidelift security contact](https://tidelift.com/security). Tidelift will
-coordinate the fix and disclosure.
