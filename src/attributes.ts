@@ -11,8 +11,74 @@ import type { CompiledQuery, InternalOptions } from "./types.js";
  */
 const reChars = /[-[\]{}()*+?.,\\^$|#\s]/g;
 const whitespaceRe = /[\t\n\f\r ]/;
+const nonAsciiRe = /\P{ASCII}/u;
 function escapeRegex(value: string): string {
     return value.replace(reChars, "\\$&");
+}
+
+/**
+ * Check whether two strings differ in ASCII characters only at some indexes.
+ * @param a - First string.
+ * @param b - Second string.
+ * @param indexes - Indexes to look at.
+ */
+function hasSameNonAsciiAt(a: string, b: string, indexes: number[]): boolean {
+    for (const index of indexes) {
+        const x = a.charCodeAt(index);
+        const y = b.charCodeAt(index);
+        if (x !== y && (x | y) > 127) return false;
+    }
+    return true;
+}
+
+/**
+ * Build a check for whether a text of the same length equals `value`, ignoring
+ * the case of ASCII letters only.
+ * @param value - Value to compare with.
+ */
+function equalsIgnoringCase(value: string): (text: string) => boolean {
+    const lower = value.toLowerCase();
+    // `toLowerCase` also folds letters such as "Ä", and turns the Kelvin sign into "k".
+    const indexes: number[] = [];
+    for (let index = 0; index < value.length; index++) {
+        const code = value.charCodeAt(index);
+        if (code > 127 || code === 75 || code === 107) indexes.push(index);
+    }
+    const isExact = indexes.length === 0;
+
+    return (text) =>
+        text.toLowerCase() === lower &&
+        (isExact || text === value || hasSameNonAsciiAt(text, value, indexes));
+}
+
+/**
+ * Build a regex that finds a value, as a whole word if `isWord` is set.
+ * @param value - Value to look for.
+ * @param shouldFoldCase - Whether ASCII letters match in either case.
+ * @param isWord - Whether whitespace or the ends have to surround the value.
+ */
+function valueRegex(
+    value: string,
+    shouldFoldCase: boolean,
+    isWord = false,
+): RegExp {
+    let source = escapeRegex(value);
+    let flags = "";
+    if (shouldFoldCase) {
+        // The `i` flag also folds letters such as "Ä", so it only suits ASCII values.
+        if (nonAsciiRe.test(value)) {
+            source = source.replace(
+                /[a-z]/gi,
+                (letter) => `[${letter.toLowerCase()}${letter.toUpperCase()}]`,
+            );
+        } else {
+            flags = "i";
+        }
+    }
+    if (isWord) {
+        source = `(?:^|${whitespaceRe.source})${source}(?:$|${whitespaceRe.source})`;
+    }
+    return new RegExp(source, flags);
 }
 
 /**
@@ -98,18 +164,17 @@ export const attributeRules: Record<
 > = {
     equals(next, data, options) {
         const { adapter } = options;
-        const { name } = data;
-        let { value } = data;
+        const { name, value } = data;
 
         if (shouldIgnoreCase(data, options)) {
-            value = value.toLowerCase();
+            const isMatch = equalsIgnoringCase(value);
 
             return (element) => {
                 const attribute = adapter.getAttributeValue(element, name);
                 return (
                     attribute != null &&
                     attribute.length === value.length &&
-                    attribute.toLowerCase() === value &&
+                    isMatch(attribute) &&
                     next(element)
                 );
             };
@@ -120,12 +185,11 @@ export const attributeRules: Record<
     },
     hyphen(next, data, options) {
         const { adapter } = options;
-        const { name } = data;
-        let { value } = data;
+        const { name, value } = data;
         const { length } = value;
 
         if (shouldIgnoreCase(data, options)) {
-            value = value.toLowerCase();
+            const isMatch = equalsIgnoringCase(value);
 
             return function hyphenIC(element) {
                 const attribute = adapter.getAttributeValue(element, name);
@@ -133,7 +197,7 @@ export const attributeRules: Record<
                     attribute != null &&
                     (attribute.length === length ||
                         attribute.charAt(length) === "-") &&
-                    attribute.substr(0, length).toLowerCase() === value &&
+                    isMatch(attribute.substr(0, length)) &&
                     next(element)
                 );
             };
@@ -157,10 +221,7 @@ export const attributeRules: Record<
             return boolbase.falseFunc;
         }
 
-        const regex = new RegExp(
-            `(?:^|${whitespaceRe.source})${escapeRegex(value)}(?:$|${whitespaceRe.source})`,
-            shouldIgnoreCase(data, options) ? "i" : "",
-        );
+        const regex = valueRegex(value, shouldIgnoreCase(data, options), true);
 
         return function element(node) {
             const attribute = adapter.getAttributeValue(node, name);
@@ -177,8 +238,7 @@ export const attributeRules: Record<
     },
     start(next, data, options) {
         const { adapter } = options;
-        const { name } = data;
-        let { value } = data;
+        const { name, value } = data;
         const { length } = value;
 
         if (length === 0) {
@@ -186,14 +246,14 @@ export const attributeRules: Record<
         }
 
         if (shouldIgnoreCase(data, options)) {
-            value = value.toLowerCase();
+            const isMatch = equalsIgnoringCase(value);
 
             return (element) => {
                 const attribute = adapter.getAttributeValue(element, name);
                 return (
                     attribute != null &&
                     attribute.length >= length &&
-                    attribute.substr(0, length).toLowerCase() === value &&
+                    isMatch(attribute.substr(0, length)) &&
                     next(element)
                 );
             };
@@ -205,8 +265,7 @@ export const attributeRules: Record<
     },
     end(next, data, options) {
         const { adapter } = options;
-        const { name } = data;
-        let { value } = data;
+        const { name, value } = data;
         const length = -value.length;
 
         if (length === 0) {
@@ -214,13 +273,17 @@ export const attributeRules: Record<
         }
 
         if (shouldIgnoreCase(data, options)) {
-            value = value.toLowerCase();
+            const isMatch = equalsIgnoringCase(value);
 
-            return (element) =>
-                adapter
-                    .getAttributeValue(element, name)
-                    ?.substr(length)
-                    .toLowerCase() === value && next(element);
+            return (element) => {
+                const attribute = adapter.getAttributeValue(element, name);
+                return (
+                    attribute != null &&
+                    attribute.length >= value.length &&
+                    isMatch(attribute.substr(length)) &&
+                    next(element)
+                );
+            };
         }
 
         return (element) =>
@@ -236,7 +299,7 @@ export const attributeRules: Record<
         }
 
         if (shouldIgnoreCase(data, options)) {
-            const regex = new RegExp(escapeRegex(value), "i");
+            const regex = valueRegex(value, true);
 
             return function anyIC(element) {
                 const attribute = adapter.getAttributeValue(element, name);
@@ -255,22 +318,21 @@ export const attributeRules: Record<
     },
     not(next, data, options) {
         const { adapter } = options;
-        const { name } = data;
-        let { value } = data;
+        const { name, value } = data;
 
         if (value === "") {
             return (element) =>
                 !!adapter.getAttributeValue(element, name) && next(element);
         }
         if (shouldIgnoreCase(data, options)) {
-            value = value.toLowerCase();
+            const isMatch = equalsIgnoringCase(value);
 
             return (element) => {
                 const attribute = adapter.getAttributeValue(element, name);
                 return (
                     (attribute == null ||
                         attribute.length !== value.length ||
-                        attribute.toLowerCase() !== value) &&
+                        !isMatch(attribute)) &&
                     next(element)
                 );
             };

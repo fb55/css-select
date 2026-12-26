@@ -105,6 +105,26 @@ describe("Attributes", () => {
             matches = CSSselect.selectAll("[data-foo~=dElIcAtE i]", dom);
             expect(matches).toStrictEqual([domChilds[1]]);
         });
+
+        it.each([
+            ['[x="\u{130}" i]', "\u{130}", true],
+            ['[x="k" i]', "\u{212A}", false],
+            ['[x="\u{E4}" i]', "\u{C4}", false],
+            ['[x!="\u{E4}" i]', "\u{C4}", true],
+            ['[x^="\u{E4}" i]', "\u{C4}x", false],
+            ['[x$="\u{E4}" i]', "x\u{C4}", false],
+            ['[x|="\u{E4}" i]', "\u{C4}-x", false],
+            ['[x*="\u{E4}" i]', "x\u{C4}x", false],
+            ['[x~="\u{E4}" i]', "x \u{C4}", false],
+            ['[x*="a\u{E4}" i]', "xA\u{E4}", true],
+        ])(
+            "should ignore the case of ASCII letters only: %s on %s",
+            (selector, value, shouldMatch) => {
+                const [element] = parseDocument(`<p x="${value}"></p>`)
+                    .children as Element[];
+                expect(CSSselect.is(element, selector)).toBe(shouldMatch);
+            },
+        );
     });
 
     describe("no matches", () => {
