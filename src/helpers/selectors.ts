@@ -106,6 +106,52 @@ function getAttributeQuality(token: AttributeSelector): number {
 }
 
 /**
+ * Qualities of pseudo-classes, from the time each takes per element on seven
+ * documents. Others, such as user-defined ones, can take any time and get 1.
+ */
+const pseudoQualities = new Map<string, number>([
+    // Faster than attribute tests on every document.
+    ["root", 25],
+    // Aliases about as fast as attribute tests.
+    ["button", 13],
+    ["checkbox", 13],
+    ["file", 13],
+    ["image", 13],
+    ["password", 13],
+    ["radio", 13],
+    ["read-only", 13],
+    ["reset", 13],
+    ["selected", 13],
+    ["submit", 13],
+    ["text", 13],
+    // `:scope` can search a context array: after attribute tests.
+    ["scope", 10],
+    ["first-child", 8],
+    ["any-link", 6],
+    ["checked", 6],
+    ["input", 6],
+    ["last-child", 6],
+    ["link", 6],
+    ["optional", 6],
+    ["required", 6],
+    ["disabled", 4],
+    ["empty", 4],
+    ["enabled", 4],
+    ["first-of-type", 4],
+    ["header", 4],
+    ["last-of-type", 4],
+    ["only-child", 4],
+    ["only-of-type", 4],
+    ["parent", 4],
+    ["read-write", 4],
+    ["lang", 2],
+    ["nth-child", 2],
+    ["nth-last-child", 2],
+    ["nth-last-of-type", 2],
+    ["nth-of-type", 2],
+]);
+
+/**
  * Determine the quality of the passed token. The higher the number, the
  * faster the token is to execute.
  * @param token Token to get the quality of.
@@ -120,32 +166,40 @@ export function getQuality(token: InternalSelector): number {
             return 30;
         }
         case SelectorType.Attribute: {
-            return Math.floor(
-                getAttributeQuality(token) /
-                    // Halve for `i`; `quirks` (`#id`, `.class`) ignores case only in quirks mode.
-                    (token.ignoreCase === true ? 2 : 1),
+            // Operators take about the same time; all run before most pseudo-classes.
+            return (
+                10 +
+                Math.floor(
+                    getAttributeQuality(token) /
+                        // Halve for `i`; `quirks` (`#id`, `.class`) ignores case only in quirks mode.
+                        (token.ignoreCase === true ? 2 : 1),
+                )
             );
         }
         case SelectorType.Pseudo: {
-            return token.data
-                ? token.name === "has" ||
-                  token.name === "contains" ||
-                  token.name === "icontains"
-                    ? // Expensive in any case — run as late as possible.
-                      0
-                    : Array.isArray(token.data)
-                      ? // Eg. `:is`, `:not`
-                        Math.max(
-                            // If we have traversals, try to avoid executing this selector
-                            0,
-                            Math.min(
-                                ...token.data.map((d) =>
-                                    Math.min(...d.map(getQuality)),
-                                ),
-                            ),
-                        )
-                      : 2
-                : 3;
+            if (
+                token.data &&
+                (token.name === "has" ||
+                    token.name === "contains" ||
+                    token.name === "icontains")
+            ) {
+                // Expensive in any case — run as late as possible.
+                return 0;
+            }
+            return Array.isArray(token.data)
+                ? // Eg. `:is`, `:not`
+                  Math.max(
+                      // If we have traversals, try to avoid executing this selector
+                      0,
+                      Math.min(
+                          // A negation matches most elements: run it after the selective tests.
+                          token.name === "not" ? 4 : Number.MAX_VALUE,
+                          ...token.data.map((d) =>
+                              Math.min(...d.map(getQuality)),
+                          ),
+                      ),
+                  )
+                : (pseudoQualities.get(token.name) ?? 1);
         }
         default: {
             return -1;
