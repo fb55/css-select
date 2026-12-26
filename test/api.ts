@@ -750,6 +750,45 @@ describe("API", () => {
             expect(cached(3)).toBe(true);
         });
 
+        it("should discard descendant cache entries when an ancestor walk throws", () => {
+            /*
+             * Chain a > b > x > c. The walk from c caches x as false before
+             * looking at x's parent, so a throw there must not leave that entry.
+             */
+            const [a] = parseDocument("<a><b><x><c></c></x></b></a>")
+                .children as Element[];
+            const b = a.children.find(isTag)!;
+            const x = b.children.find(isTag)!;
+            const c = x.children.find(isTag)!;
+
+            const didMatchAfterThrow = (options: {
+                cacheResults: boolean;
+            }): boolean => {
+                let shouldThrow = true;
+                const adapter: Adapter<AnyNode, Element> = {
+                    ...DomUtils,
+                    isTag,
+                    getParent(node) {
+                        if (shouldThrow && node === x) {
+                            shouldThrow = false;
+                            throw new Error("getParent failed");
+                        }
+                        return DomUtils.getParent(node);
+                    },
+                };
+                const query = CSSselect.compile("a b c", {
+                    adapter,
+                    cacheResults: options.cacheResults,
+                });
+
+                expect(() => query(c)).toThrow("getParent failed");
+                return query(c);
+            };
+
+            expect(didMatchAfterThrow({ cacheResults: false })).toBe(true);
+            expect(didMatchAfterThrow({ cacheResults: true })).toBe(true);
+        });
+
         it("should skip caching results if asked to", () => {
             const [dom] = parseDocument('<div id="foo"><i><b></b></i></div>')
                 .children as Element[];

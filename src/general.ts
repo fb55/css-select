@@ -150,40 +150,56 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
 
                 let current: ElementNode | null = element;
                 let result: { matches: boolean } | undefined;
+                /*
+                 * Entries written by this walk share `result`, which stays
+                 * `false` until the walk finishes. If the walk throws, they
+                 * are incomplete and must not be reused by a later call.
+                 */
+                const written: [typeof resultCache, ElementNode][] = [];
 
-                while ((current = getElementParent(current, adapter))) {
-                    /*
-                     * Numbers, strings and other primitives are valid adapter nodes,
-                     * but they cannot be WeakMap keys.
-                     */
-                    if (!isWeakMapKey(current)) {
-                        if (next(current)) {
-                            if (result) {
-                                result.matches = true;
+                try {
+                    while ((current = getElementParent(current, adapter))) {
+                        /*
+                         * Numbers, strings and other primitives are valid adapter nodes,
+                         * but they cannot be WeakMap keys.
+                         */
+                        if (!isWeakMapKey(current)) {
+                            if (next(current)) {
+                                if (result) {
+                                    result.matches = true;
+                                }
+                                return true;
                             }
-                            return true;
+                            continue;
                         }
-                        continue;
+
+                        const cached = resultCache.get(current);
+
+                        if (cached === undefined) {
+                            result ??= { matches: false };
+                            result.matches = next(current);
+                            resultCache.set(current, result);
+                            written.push([resultCache, current]);
+                            if (result.matches) {
+                                return true;
+                            }
+                        } else {
+                            if (result) {
+                                result.matches = cached.matches;
+                            }
+                            return cached.matches;
+                        }
                     }
 
-                    const cached = resultCache.get(current);
-
-                    if (cached === undefined) {
-                        result ??= { matches: false };
-                        result.matches = next(current);
-                        resultCache.set(current, result);
-                        if (result.matches) {
-                            return true;
+                    return false;
+                } catch (error) {
+                    for (const [cache, node] of written) {
+                        if (result && cache.get(node) === result) {
+                            cache.delete(node);
                         }
-                    } else {
-                        if (result) {
-                            result.matches = cached.matches;
-                        }
-                        return cached.matches;
                     }
+                    throw error;
                 }
-
-                return false;
             };
         }
         case "_flexibleDescendant": {
