@@ -200,12 +200,10 @@ export const selectAll: <Node, ElementNode extends Node>(
 ) => ElementNode[] = getSelectorFunction(
     <Node, ElementNode extends Node>(
         query: Predicate<ElementNode>,
-        elements: Node[] | null,
+        elements: Node[],
         options: InternalOptions<Node, ElementNode>,
     ): ElementNode[] =>
-        query === boolbase.falseFunc || !elements || elements.length === 0
-            ? []
-            : findAll(query, elements, options),
+        query === boolbase.falseFunc ? [] : findAll(query, elements, options),
 );
 
 /**
@@ -224,12 +222,10 @@ export const selectOne: <Node, ElementNode extends Node>(
 ) => ElementNode | null = getSelectorFunction(
     <Node, ElementNode extends Node>(
         query: Predicate<ElementNode>,
-        elements: Node[] | null,
+        elements: Node[],
         options: InternalOptions<Node, ElementNode>,
     ): ElementNode | null =>
-        query === boolbase.falseFunc || !elements || elements.length === 0
-            ? null
-            : findOne(query, elements, options),
+        query === boolbase.falseFunc ? null : findOne(query, elements, options),
 );
 
 /**
