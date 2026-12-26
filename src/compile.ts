@@ -4,6 +4,7 @@ import { compileGeneralSelector } from "./general.js";
 import { getElementParent } from "./helpers/querying.js";
 import {
     getQuality,
+    hasScopeDependency,
     hasScopePseudo,
     isTraversal,
     sortRules,
@@ -123,9 +124,19 @@ export function compileToken<Node, ElementNode extends Node>(
             }
         }
 
+        let traversalCount = 0;
+        let hasScope = false;
+        for (const rule of rules) {
+            if (isTraversal(rule)) {
+                traversalCount++;
+            } else {
+                hasScope ||= hasScopeDependency(rule, options);
+            }
+        }
+
+        // In `div a b`, every `a` can repeat the first descendant's walk.
+        let hasExpensiveSubselector = traversalCount > 1;
         let next = rootFunction;
-        let hasExpensiveSubselector = false;
-        const hasScope = rules.some(hasScopePseudo);
 
         for (const rule of rules) {
             next = compileGeneralSelector(
@@ -138,11 +149,7 @@ export function compileToken<Node, ElementNode extends Node>(
                 hasScope,
             );
 
-            const quality = getQuality(rule);
-
-            if (quality === 0) {
-                hasExpensiveSubselector = true;
-            }
+            hasExpensiveSubselector ||= getQuality(rule) === 0;
 
             // If the sub-selector won't match any elements, skip it.
             if (next === boolbase.falseFunc) {

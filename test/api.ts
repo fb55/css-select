@@ -465,10 +465,336 @@ describe("API", () => {
             expect(CSSselect.selectAll(query, [dom])).toHaveLength(0);
         });
 
-        it("should skip cacheing results if asked to", () => {
-            const [dom] = parseDocument('<div id="foo"><p>bar</p></div>')
+        it.each([
+            ["div i b", 2],
+            ["div i i i i i i i b", 8],
+            ["div ~ i i", 1],
+        ] as const)(
+            "should bound parent lookups for %s",
+            (selector, descendants) => {
+                const depth = 20;
+                const dom = parseDocument(
+                    `${"<i>".repeat(depth)}<b></b>${"</i>".repeat(depth)}`,
+                );
+                let calls = 0;
+                const adapter: Adapter<AnyNode, Element> = {
+                    ...DomUtils,
+                    isTag,
+                    getParent(node) {
+                        calls++;
+                        return DomUtils.getParent(node);
+                    },
+                };
+
+                // The missing div forces every possible ancestor to be checked.
+                expect(
+                    CSSselect.selectAll(selector, dom, { adapter }),
+                ).toHaveLength(0);
+                expect(calls).toBeLessThanOrEqual(2 * depth * descendants);
+            },
+        );
+
+        it("should match multi-traversal selectors on numeric node ids", () => {
+            // 1(a) > 2(b) > 3(c). Numbers are valid adapter nodes, but not WeakMap keys.
+            const nodes: Record<
+                number,
+                { name: string; parent: number | null }
+            > = {
+                1: { name: "a", parent: null },
+                2: { name: "b", parent: 1 },
+                3: { name: "c", parent: 2 },
+            };
+            const adapter: Adapter<number, number> = {
+                isTag: (node): node is number => typeof node === "number",
+                getName: (node) => nodes[node].name,
+                getParent: (node) => nodes[node].parent,
+                getChildren: (node) =>
+                    Object.keys(nodes)
+                        .map(Number)
+                        .filter((id) => nodes[id].parent === node),
+                getSiblings: (node) => [node],
+                getAttributeValue: () => "",
+                hasAttrib: () => false,
+                removeSubsets: (nodes) => nodes,
+                getText: () => "",
+            };
+
+            const query = CSSselect.compile<number, number>("a b c", {
+                adapter,
+            });
+            expect(query(3)).toBe(true);
+            expect(query(2)).toBe(false);
+
+            const scoped = CSSselect.compile<number, number>(":scope b c", {
+                adapter,
+            });
+            expect(scoped(3)).toBe(true);
+        });
+
+        it("should not reuse a descendant cache across :has() anchors when :scope is in nth-child of", () => {
+            const [root] = parseDocument(
+                '<div id="outer"><i id="a"></i><div id="inner"><i id="b"><b><c><em id="e"></em></c></b></i></div></div>',
+            ).children as Element[];
+            const selector = "div:has(* :is(i:nth-child(1 of :scope > i) b c))";
+            const divs: Element[] = [];
+            const walk = (node: Element): void => {
+                if (node.name === "div") {
+                    divs.push(node);
+                }
+                for (const child of node.children) {
+                    if (isTag(child)) {
+                        walk(child);
+                    }
+                }
+            };
+            walk(root);
+
+            const cached = CSSselect.compile(selector);
+            const uncached = CSSselect.compile(selector, {
+                cacheResults: false,
+            });
+            const outer = divs.find((div) => div.attribs["id"] === "outer");
+            const inner = divs.find((div) => div.attribs["id"] === "inner");
+
+            expect(outer && uncached(outer)).toBe(false);
+            expect(inner && uncached(inner)).toBe(true);
+            expect(outer && cached(outer)).toBe(false);
+            expect(inner && cached(inner)).toBe(true);
+        });
+
+        it("should keep a match found through a primitive ancestor in the descendant cache", () => {
+            // Chain a > b(2) > x > c. b is a numeric id, the other nodes are objects.
+            const a = {
+                name: "a",
+                parent: null as unknown,
+                children: [] as unknown[],
+            };
+            const b = 2;
+            const x = {
+                name: "x",
+                parent: null as unknown,
+                children: [] as unknown[],
+            };
+            const c = {
+                name: "c",
+                parent: null as unknown,
+                children: [] as unknown[],
+            };
+            a.children.push(b);
+            x.parent = b;
+            x.children.push(c);
+            c.parent = x;
+            const nodes = new Map<
+                unknown,
+                { name: string; parent: unknown; children: unknown[] }
+            >([
+                [a, a],
+                [b, { name: "b", parent: a, children: [x] }],
+                [x, x],
+                [c, c],
+            ]);
+            const adapter: Adapter<unknown, unknown> = {
+                isTag: (node): node is unknown => nodes.has(node),
+                getName: (node) => nodes.get(node)!.name,
+                getParent: (node) => nodes.get(node)!.parent as never,
+                getChildren: (node) => nodes.get(node)!.children as never,
+                getSiblings: (node) => {
+                    const { parent } = nodes.get(node)!;
+                    return (
+                        parent == null ? [node] : nodes.get(parent)!.children
+                    ) as never;
+                },
+                getAttributeValue: () => "",
+                hasAttrib: () => false,
+                removeSubsets: (items) => items,
+                getText: () => "",
+            };
+
+            const query = CSSselect.compile("a b c", { adapter });
+            expect(query(c)).toBe(true);
+            expect(query(c)).toBe(true);
+        });
+
+        it("should match multi-traversal selectors on registered symbol nodes", () => {
+            const a = Symbol.for("css-select-a");
+            const b = Symbol.for("css-select-b");
+            const c = Symbol.for("css-select-c");
+            const nodes = new Map<
+                symbol,
+                { name: string; parent: symbol | null; children: symbol[] }
+            >([
+                [a, { name: "a", parent: null, children: [b] }],
+                [b, { name: "b", parent: a, children: [c] }],
+                [c, { name: "c", parent: b, children: [] }],
+            ]);
+            const adapter: Adapter<symbol, symbol> = {
+                isTag: (node): node is symbol => typeof node === "symbol",
+                getName: (node) => nodes.get(node)!.name,
+                getParent: (node) => nodes.get(node)!.parent,
+                getChildren: (node) => nodes.get(node)!.children,
+                getSiblings: (node) => {
+                    const { parent } = nodes.get(node)!;
+                    return parent == null
+                        ? [node]
+                        : nodes.get(parent)!.children;
+                },
+                getAttributeValue: () => "",
+                hasAttrib: () => false,
+                removeSubsets: (items) => items,
+                getText: () => "",
+            };
+
+            const query = CSSselect.compile<symbol, symbol>("a b c", {
+                adapter,
+            });
+            expect(query(c)).toBe(true);
+            expect(query(b)).toBe(false);
+        });
+
+        it("should not reuse a descendant cache across :has() anchors when a pseudo alias is :scope", () => {
+            const [root] = parseDocument(
+                '<div id="outer"><div id="inner"><i><b><c></c></b></i></div></div>',
+            ).children as Element[];
+            const inner = root.children.find(
+                (node) => isTag(node) && node.attribs["id"] === "inner",
+            ) as Element;
+            const options = { pseudos: { anchor: ":scope" } };
+            const selector = "div:has(> * :is(:anchor > i b c))";
+            const cached = CSSselect.compile(selector, options);
+            const uncached = CSSselect.compile(selector, {
+                ...options,
+                cacheResults: false,
+            });
+
+            expect(uncached(root)).toBe(false);
+            expect(uncached(inner)).toBe(true);
+            expect(cached(root)).toBe(false);
+            expect(cached(inner)).toBe(true);
+        });
+
+        it("should not reuse a descendant cache when nth-child of uses a :scope alias", () => {
+            const [root] = parseDocument(
+                '<div id="outer"><i id="a"></i><div id="inner"><i id="b"><b><c></c></b></i></div></div>',
+            ).children as Element[];
+            const divs: Element[] = [];
+            const walk = (node: Element): void => {
+                if (node.name === "div") {
+                    divs.push(node);
+                }
+                for (const child of node.children) {
+                    if (isTag(child)) {
+                        walk(child);
+                    }
+                }
+            };
+            walk(root);
+            const outer = divs.find((div) => div.attribs["id"] === "outer")!;
+            const inner = divs.find((div) => div.attribs["id"] === "inner")!;
+            const options = { pseudos: { anchor: ":scope" } };
+
+            for (const selector of [
+                "div:has(* :is(i:nth-child(1 of :anchor > i) b c))",
+                "div:has(* :is(i:nth-child(1 of :is(:anchor > i)) b c))",
+            ]) {
+                const cached = CSSselect.compile(selector, options);
+                const uncached = CSSselect.compile(selector, {
+                    ...options,
+                    cacheResults: false,
+                });
+                expect(uncached(outer)).toBe(false);
+                expect(uncached(inner)).toBe(true);
+                expect(cached(outer)).toBe(false);
+                expect(cached(inner)).toBe(true);
+            }
+        });
+
+        it("should handle a numeric :has() anchor for a scope-dependent multi-traversal selector", () => {
+            // 1(div) > 2(i), 1 > 3(div) > 4(i) > 5(b) > 6(c)
+            const nodes: Record<
+                number,
+                { name: string; parent: number | null; children: number[] }
+            > = {
+                1: { name: "div", parent: null, children: [2, 3] },
+                2: { name: "i", parent: 1, children: [] },
+                3: { name: "div", parent: 1, children: [4] },
+                4: { name: "i", parent: 3, children: [5] },
+                5: { name: "b", parent: 4, children: [6] },
+                6: { name: "c", parent: 5, children: [] },
+            };
+            const adapter: Adapter<number, number> = {
+                isTag: (node): node is number => typeof node === "number",
+                getName: (node) => nodes[node].name,
+                getParent: (node) => nodes[node].parent,
+                getChildren: (node) => nodes[node].children,
+                getSiblings: (node) => {
+                    const { parent } = nodes[node];
+                    return parent == null ? [node] : nodes[parent].children;
+                },
+                getAttributeValue: () => "",
+                hasAttrib: () => false,
+                removeSubsets: (items) => items,
+                getText: () => "",
+            };
+            const selector = "div:has(* :is(i:nth-child(1 of :scope > i) b c))";
+            const cached = CSSselect.compile<number, number>(selector, {
+                adapter,
+            });
+            const uncached = CSSselect.compile<number, number>(selector, {
+                adapter,
+                cacheResults: false,
+            });
+
+            expect(uncached(1)).toBe(false);
+            expect(uncached(3)).toBe(true);
+            expect(cached(1)).toBe(false);
+            expect(cached(3)).toBe(true);
+        });
+
+        it("should discard descendant cache entries when an ancestor walk throws", () => {
+            /*
+             * Chain a > b > x > c. The walk from c caches x as false before
+             * looking at x's parent, so a throw there must not leave that entry.
+             */
+            const [a] = parseDocument("<a><b><x><c></c></x></b></a>")
                 .children as Element[];
-            const query = CSSselect.compile("#bar p", { cacheResults: false });
+            const b = a.children.find(isTag)!;
+            const x = b.children.find(isTag)!;
+            const c = x.children.find(isTag)!;
+
+            const didMatchAfterThrow = (options: {
+                cacheResults: boolean;
+            }): boolean => {
+                let shouldThrow = true;
+                const adapter: Adapter<AnyNode, Element> = {
+                    ...DomUtils,
+                    isTag,
+                    getParent(node) {
+                        if (shouldThrow && node === x) {
+                            shouldThrow = false;
+                            throw new Error("getParent failed");
+                        }
+                        return DomUtils.getParent(node);
+                    },
+                };
+                const query = CSSselect.compile("a b c", {
+                    adapter,
+                    cacheResults: options.cacheResults,
+                });
+
+                expect(() => query(c)).toThrow("getParent failed");
+                return query(c);
+            };
+
+            expect(didMatchAfterThrow({ cacheResults: false })).toBe(true);
+            expect(didMatchAfterThrow({ cacheResults: true })).toBe(true);
+        });
+
+        it("should skip caching results if asked to", () => {
+            const [dom] = parseDocument('<div id="foo"><i><b></b></i></div>')
+                .children as Element[];
+            const query = CSSselect.compile("#bar i b", {
+                cacheResults: false,
+            });
 
             expect(CSSselect.selectAll(query, [dom])).toHaveLength(0);
             dom.attribs["id"] = "bar";
