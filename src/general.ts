@@ -85,11 +85,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
 
         // Traversal
         case SelectorType.Descendant: {
-            if (
-                !hasExpensiveSubselector ||
-                cacheResults === false ||
-                typeof WeakMap === "undefined"
-            ) {
+            if (!hasExpensiveSubselector || cacheResults === false) {
                 return function isDescendant(element: ElementNode): boolean {
                     let current: ElementNode | null = element;
 
