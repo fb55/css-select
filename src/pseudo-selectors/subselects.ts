@@ -12,6 +12,20 @@ import { nthOfRegex } from "./filters.js";
 /** Used as a placeholder for :has. Will be replaced with the actual element. */
 const PLACEHOLDER_ELEMENT = {};
 
+/**
+ * Counts compiled `:scope` tokens, to tell whether part of a selector depends
+ * on the query's scope. Only differences are read, so a nested compile or a
+ * throw can at most make a cache skip.
+ */
+export const scopeCounter = { count: 0 };
+
+/** Added to a relative `:has()` argument; matches the element `:has()` checks. */
+export const HAS_ANCHOR: Selector = {
+    type: SelectorType.Pseudo,
+    name: "scope",
+    data: null,
+};
+
 type Subselect = <Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
     subselect: Selector[][],
@@ -128,17 +142,18 @@ export const subselects: Record<string, Subselect> = {
         const { adapter } = options;
 
         const copiedOptions = copyOptions(options);
-        copiedOptions.relativeSelector = true;
 
         // With `relativeSubselectors`, nested selectors are relative to the element too.
-        const hasAnchor =
+        const anchor =
             options.relativeSubselectors ||
             subselect.some((s) => s.some(isTraversal))
                 ? // Used as a placeholder. Will be replaced with the actual element.
                   [PLACEHOLDER_ELEMENT as unknown as ElementNode]
                 : undefined;
-        copiedOptions.hasAnchor = hasAnchor;
-        const shouldSkipCache = isContextDependent(subselect, options);
+        copiedOptions.relativeSelector = !!anchor;
+        // An empty holder marks a `:has()` argument that is not relative to the element.
+        copiedOptions.hasAnchor = anchor ?? [];
+        const scopesBefore = scopeCounter.count;
 
         const compiled = compileToken(subselect, copiedOptions, context, true);
 
@@ -146,17 +161,23 @@ export const subselects: Record<string, Subselect> = {
             return boolbase.falseFunc;
         }
 
+        const shouldSkipCache =
+            isContextDependent(subselect, options) ||
+            // The result changes with the query's scope.
+            (!!context && scopeCounter.count > scopesBefore);
+
         // If `compiled` is `trueFunc`, we can skip this.
-        if (hasAnchor && compiled !== boolbase.trueFunc) {
-            // eslint-disable-next-line func-style -- A declaration loses the narrowing of `hasAnchor`.
+        if (anchor && compiled !== boolbase.trueFunc) {
+            // eslint-disable-next-line func-style -- A declaration loses the narrowing of `anchor`.
             const hasOneFrom = (element: ElementNode, elements: Node[]) => {
-                hasAnchor[0] = element;
+                // A matcher may run this query again from inside it.
+                const previous = anchor[0];
+                anchor[0] = element;
                 try {
                     return findOne(compiled, elements, options) !== null;
                 } finally {
-                    // Don't keep the last checked element's document alive.
-                    hasAnchor[0] =
-                        PLACEHOLDER_ELEMENT as unknown as ElementNode;
+                    // The outermost call puts the placeholder back, so no document stays alive.
+                    anchor[0] = previous;
                 }
             };
 

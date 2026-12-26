@@ -487,7 +487,7 @@ describe("API", () => {
             expect(
                 CSSselect.selectAll("*, :scope + :not(*)", first),
             ).toStrictEqual([]);
-            // `:scope` in a `:has()` argument is the query's scope, here the root, and the argument matches only below the element.
+            // No element has a `p` after `:scope` below it, and `+ :not(*)` matches nothing.
             expect(
                 CSSselect.selectAll(
                     ":has(:is(:scope) + p, + :not(*))",

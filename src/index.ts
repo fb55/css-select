@@ -111,6 +111,7 @@ export function _compileUnsafe<Node, ElementNode extends Node>(
         false,
         // A top-level query expands next siblings (see `prepareContext`).
         true,
+        typeof selector === "string",
     );
 }
 

@@ -1,8 +1,8 @@
-import * as boolbase from "boolbase";
 import { SelectorType } from "css-what";
 import { attributeRules } from "./attributes.js";
 import { getElementParent } from "./helpers/querying.js";
 import { compilePseudoSelector } from "./pseudo-selectors/index.js";
+import { HAS_ANCHOR, scopeCounter } from "./pseudo-selectors/subselects.js";
 import type {
     CompiledQuery,
     InternalOptions,
@@ -14,12 +14,23 @@ import type {
  */
 
 /**
+ * Refers to a node without keeping it alive. One that isn't an object never
+ * equals its reference, so it starts a new cache on each call.
+ * @param node Node to refer to.
+ */
+function weakReference(node: unknown): WeakRef<object> | undefined {
+    return node === undefined ? undefined : new WeakRef(Object(node) as object);
+}
+
+/**
  * Compile a single selector token.
  * @param next Matcher to run after this matcher succeeds.
  * @param selector Selector used to match elements.
  * @param options Options that control this operation.
  * @param context Context nodes used to scope selector matching.
  * @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
+ * @param hasScope Whether the selector so far depends on the query's scope.
+ * @param anchor Holder of the element `:has()` checks, if the selector can depend on it.
  */
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -27,6 +38,8 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
     options: InternalOptions<Node, ElementNode>,
     context: Node[] | undefined,
     hasExpensiveSubselector: boolean,
+    hasScope: boolean,
+    anchor: Node[] | undefined,
 ): CompiledQuery<ElementNode> {
     const { adapter, equals, cacheResults } = options;
 
@@ -58,6 +71,13 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             return attributeRules[attribute.action](next, attribute, options);
         }
         case SelectorType.Pseudo: {
+            // The element `:has()` checks, also when the user defines `:scope`.
+            if (selector === HAS_ANCHOR && anchor) {
+                return (element) => equals(anchor[0], element) && next(element);
+            }
+            if (selector.name === "scope") {
+                scopeCounter.count++;
+            }
             return compilePseudoSelector(next, selector, options, context);
         }
         // Tags
@@ -98,58 +118,61 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             let resultCache = new WeakMap<
                 // @ts-expect-error `ElementNode` is not extending object
                 ElementNode,
-                { matches: boolean }
+                { matches?: boolean }
             >();
-            /*
-             * In a `:has()` argument, `options.hasAnchor[0]` is the element
-             * `:has()` checks, so descendant results depend on that anchor.
-             */
-            const anchorContext = options.hasAnchor;
+            // Results depend on the `:has()` anchor and on the query's scope.
+            const scope = hasScope ? context : undefined;
             let cachedAnchor: WeakRef<object> | undefined;
+            let cachedScope: WeakRef<object> | undefined;
+            let cachedLength: number | undefined;
             return function isCachedDescendant(element: ElementNode): boolean {
+                const anchorNode = anchor?.[0];
+                const scopeNode = scope?.[0];
                 if (
-                    anchorContext &&
-                    anchorContext[0] !== cachedAnchor?.deref()
+                    // A reference whose node was collected isn't an empty holder.
+                    (anchor &&
+                        anchorNode !==
+                            (cachedAnchor?.deref() ?? cachedAnchor)) ||
+                    (scope &&
+                        (scopeNode !== (cachedScope?.deref() ?? cachedScope) ||
+                            // `selectAll` drops nested roots from the array it is given.
+                            scope.length !== cachedLength))
                 ) {
-                    // @ts-expect-error `Node` is not extending object
-                    cachedAnchor = new WeakRef(anchorContext[0]);
+                    cachedAnchor = weakReference(anchorNode);
+                    cachedScope = weakReference(scopeNode);
+                    cachedLength = scope?.length;
                     // @ts-expect-error `ElementNode` is not extending object
                     resultCache = new WeakMap();
                 }
+                // `next` may run this matcher for another anchor, which replaces `resultCache`.
+                const cache = resultCache;
 
                 let current: ElementNode | null = element;
-                let result: { matches: boolean } | undefined;
+                // Has no answer until the walk ends, so a nested call doesn't read one.
+                let result: { matches?: boolean } | undefined;
 
                 while ((current = getElementParent(current, adapter))) {
-                    const cached = resultCache.get(current);
+                    const cached = cache.get(current)?.matches;
 
                     if (cached === undefined) {
-                        result ??= { matches: false };
-                        result.matches = next(current);
-                        resultCache.set(current, result);
-                        if (result.matches) {
+                        result ??= {};
+                        cache.set(current, result);
+                        if (next(current)) {
+                            result.matches = true;
                             return true;
                         }
                     } else {
                         if (result) {
-                            result.matches = cached.matches;
+                            result.matches = cached;
                         }
-                        return cached.matches;
+                        return cached;
                     }
                 }
 
+                if (result) {
+                    result.matches = false;
+                }
                 return false;
-            };
-        }
-        case "_hasAnchor": {
-            const { hasAnchor } = options;
-
-            if (!hasAnchor) {
-                return boolbase.falseFunc;
-            }
-
-            return function isHasAnchor(element: ElementNode): boolean {
-                return equals(hasAnchor[0], element) && next(element);
             };
         }
         case "_flexibleDescendant": {

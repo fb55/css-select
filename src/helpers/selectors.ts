@@ -13,10 +13,7 @@ import type { InternalSelector } from "../types.js";
  * @param token Selector token(s) to compile.
  */
 export function isTraversal(token: InternalSelector): token is Traversal {
-    return (
-        token.type === "_flexibleDescendant" ||
-        (token.type !== "_hasAnchor" && isTraversalBase(token))
-    );
+    return token.type === "_flexibleDescendant" || isTraversalBase(token);
 }
 
 /**
@@ -203,9 +200,6 @@ export function getQuality(token: InternalSelector): number {
                       ),
                   )
                 : (pseudoQualities.get(token.name) ?? 1);
-        }
-        case "_hasAnchor": {
-            return 3;
         }
         default: {
             return -1;

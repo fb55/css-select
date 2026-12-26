@@ -170,25 +170,45 @@ export const filters: Record<string, Filter> = {
             return filters["root"](next, rule, options);
         }
 
-        if (!context.some((node) => adapter.isTag(node))) {
-            /*
-             * No element in the context. A node that holds children, like a
-             * Document, means :root. A text or comment node matches nothing.
-             * Check the children when matching, as a Document can be filled
-             * after the query is compiled.
-             */
-            const isRoot = filters["root"](next, rule, options);
-            return (element) =>
-                context.some((node) => adapter.getChildren(node).length > 0) &&
-                isRoot(element);
+        if (context.length === 1 && adapter.isTag(context[0])) {
+            // Callers may replace the element or empty the context.
+            if (!adapter.equals) {
+                return (element) =>
+                    equals(context[0], element) && next(element);
+            }
+            // A custom `equals` gets no `undefined` from an emptied context.
+            return (element) => {
+                const scope = context[0];
+                return (
+                    scope !== undefined &&
+                    equals(scope, element) &&
+                    next(element)
+                );
+            };
         }
 
-        if (context.length === 1) {
-            const [scope] = context;
-            return (element) => equals(scope, element) && next(element);
-        }
-
-        return (element) => context.includes(element) && next(element);
+        const hasEquals = !!adapter.equals;
+        const isInContext = hasEquals
+            ? (node: Node) => context.some((scope) => equals(scope, node))
+            : (node: Node) => context.includes(node);
+        // A Document in the context scopes its top-level elements.
+        let hasDocument: boolean | undefined;
+        return (element) => {
+            if (hasEquals ? isInContext(element) : context.includes(element)) {
+                return next(element);
+            }
+            if (hasDocument === false) return false;
+            // Read on the first miss, not for each `:scope` when compiling.
+            hasDocument ??= !context.every((node) => adapter.isTag(node));
+            if (!hasDocument) return false;
+            const parent = adapter.getParent(element);
+            return (
+                parent != null &&
+                !adapter.isTag(parent) &&
+                isInContext(parent) &&
+                next(element)
+            );
+        };
     },
 
     lang(next, code, { adapter }) {
