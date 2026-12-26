@@ -1,10 +1,11 @@
 import * as boolbase from "boolbase";
 import { parse } from "css-what";
 import getNCheck from "nth-check";
+import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { getElementParent } from "../helpers/querying.js";
-import type { CompiledQuery, CompileToken, InternalOptions } from "../types.js";
+import type { CompiledQuery, InternalOptions } from "../types.js";
 
 /**
  * RFC 4647 extended filtering with pre-split subtags.
@@ -45,28 +46,26 @@ export type Filter = <Node, ElementNode extends Node>(
     text: string,
     options: InternalOptions<Node, ElementNode>,
     context?: Node[],
-    compileToken?: CompileToken<Node, ElementNode>,
 ) => CompiledQuery<ElementNode>;
 
 function compileNth(
     shouldCountFromEnd: boolean,
     shouldCountSameType: boolean,
 ): Filter {
-    return function nth(next, rule, options, context, compileToken) {
+    return function nth(next, rule, options, context) {
         const { adapter, equals } = options;
         const ofMatch = shouldCountSameType ? null : rule.match(nthOfRegex);
         const nthCheck = getNCheck(ofMatch ? ofMatch[1] : rule);
 
         if (nthCheck === boolbase.falseFunc) return boolbase.falseFunc;
 
-        const ofSelector =
-            ofMatch && compileToken
-                ? compileToken(
-                      parse(ofMatch[2].trim()),
-                      copyOptions(options),
-                      context,
-                  )
-                : undefined;
+        const ofSelector = ofMatch
+            ? compileToken(
+                  parse(ofMatch[2].trim()),
+                  copyOptions(options),
+                  context,
+              )
+            : undefined;
 
         if (ofSelector === boolbase.falseFunc) return boolbase.falseFunc;
 

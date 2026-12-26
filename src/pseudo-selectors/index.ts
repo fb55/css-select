@@ -14,7 +14,7 @@
  */
 
 import { type PseudoSelector, parse } from "css-what";
-import type { CompiledQuery, CompileToken, InternalOptions } from "../types.js";
+import type { CompiledQuery, InternalOptions } from "../types.js";
 import { aliases } from "./aliases.js";
 import { filters } from "./filters.js";
 import { pseudos, verifyPseudoArguments } from "./pseudos.js";
@@ -26,14 +26,12 @@ import { subselects } from "./subselects.js";
  * @param selector Selector used to match elements.
  * @param options Options that control this operation.
  * @param context Context nodes used to scope selector matching.
- * @param compileToken Function used to compile nested selector tokens.
  */
 export function compilePseudoSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
     selector: PseudoSelector,
     options: InternalOptions<Node, ElementNode>,
     context: Node[] | undefined,
-    compileToken: CompileToken<Node, ElementNode>,
 ): CompiledQuery<ElementNode> {
     const { name, data } = selector;
 
@@ -42,7 +40,7 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
             throw new Error(`Unknown pseudo-class :${name}(${data})`);
         }
 
-        return subselects[name](next, data, options, context, compileToken);
+        return subselects[name](next, data, options, context);
     }
 
     const userPseudo =
@@ -60,7 +58,7 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
 
         // The alias has to be parsed here, to make sure options are respected.
         const alias = parse(stringPseudo);
-        return subselects["is"](next, alias, options, context, compileToken);
+        return subselects["is"](next, alias, options, context);
     }
 
     if (typeof userPseudo === "function") {
@@ -70,13 +68,7 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
     }
 
     if (Object.hasOwn(filters, name)) {
-        return filters[name](
-            next,
-            data as string,
-            options,
-            context,
-            compileToken,
-        );
+        return filters[name](next, data as string, options, context);
     }
 
     if (Object.hasOwn(pseudos, name)) {
