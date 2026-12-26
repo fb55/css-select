@@ -89,9 +89,7 @@ function getAttributeQuality(token: AttributeSelector): number {
         case AttributeAction.Not: {
             return 7;
         }
-        case AttributeAction.Start: {
-            return 6;
-        }
+        case AttributeAction.Start:
         case AttributeAction.End: {
             return 6;
         }
