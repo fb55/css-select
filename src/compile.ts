@@ -1,5 +1,5 @@
 import * as boolbase from "boolbase";
-import { type Selector, SelectorType } from "css-what";
+import { type Selector, SelectorType, type TagSelector } from "css-what";
 import { compileGeneralSelector } from "./general.js";
 import { getElementParent } from "./helpers/querying.js";
 import {
@@ -97,6 +97,28 @@ export function compileToken<Node, ElementNode extends Node>(
         );
     }
 
+    if (
+        token.length > 2 &&
+        rootFunction === boolbase.trueFunc &&
+        token.every(
+            (rules): rules is [TagSelector] =>
+                rules.length === 1 &&
+                rules[0].type === SelectorType.Tag &&
+                rules[0].namespace == null,
+        )
+    ) {
+        const { adapter, xmlMode, lowerCaseTags } = options;
+        const names = new Set(
+            token.map(([{ name }]) =>
+                !xmlMode || lowerCaseTags ? name.toLowerCase() : name,
+            ),
+        );
+        const isMatch = (element: ElementNode) =>
+            names.has(adapter.getName(element));
+        isMatch.shouldTestNextSiblings = false;
+        return isMatch;
+    }
+
     let shouldTestNextSiblings = false;
     let query: CompiledQuery<ElementNode> = boolbase.falseFunc;
     // Three or more alternatives are tested in a loop; two match faster as one closure.
@@ -138,7 +160,6 @@ export function compileToken<Node, ElementNode extends Node>(
                 rule,
                 options,
                 finalContext,
-                compileToken,
                 hasExpensiveSubselector,
                 hasScope,
                 hasTraversal,

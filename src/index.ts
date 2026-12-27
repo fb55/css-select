@@ -177,9 +177,66 @@ function appendNextSiblings<Node, ElementNode extends Node>(
     const elements = Array.isArray(element) ? [...element] : [element];
     const elementsLength = elements.length;
 
+    /*
+     * One node's next siblings cannot repeat, and the pass below needs a
+     * `removeSubsets` that keeps the first of duplicates, as domutils' does.
+     */
+    if (
+        elementsLength === 1 ||
+        (adapter.removeSubsets as unknown) !== DomUtils.removeSubsets
+    ) {
+        for (let index = 0; index < elementsLength; index++) {
+            const nextSiblings = getNextSiblings(elements[index], adapter);
+            // A spread would pass every sibling as an argument and overflow the stack.
+            for (const sibling of nextSiblings) {
+                elements.push(sibling);
+            }
+        }
+        return elements;
+    }
+
+    // Nodes of the context whose next siblings are not added yet.
+    const pending = new Set(elements);
+    // For each sibling array, the lowest index whose next siblings are added.
+    const addedFrom = new Map<Node[], number>();
+
     for (let index = 0; index < elementsLength; index++) {
-        const nextSiblings = getNextSiblings(elements[index], adapter);
-        elements.push(...nextSiblings);
+        const node = elements[index];
+        if (!pending.delete(node)) {
+            continue;
+        }
+
+        const siblings = adapter.getSiblings(node);
+        // Nodes from this index on are no longer pending.
+        const end = addedFrom.get(siblings) ?? siblings.length;
+        // No node of the list is pending; a fromIndex of -1 would search it all.
+        if (end === 0) {
+            continue;
+        }
+        const nodeIndex = siblings.lastIndexOf(node, end - 1);
+        // Adapters may list only element siblings, without this node.
+        if (nodeIndex === -1) {
+            continue;
+        }
+        addedFrom.set(siblings, nodeIndex);
+
+        for (
+            let siblingIndex = nodeIndex + 1;
+            siblingIndex < end;
+            siblingIndex++
+        ) {
+            const sibling = siblings[siblingIndex];
+            // Skip holes in an adapter's sibling list, as `getNextSiblings` does.
+            if (
+                sibling !== undefined ||
+                Object.hasOwn(siblings, siblingIndex)
+            ) {
+                pending.delete(sibling);
+                if (adapter.isTag(sibling)) {
+                    elements.push(sibling);
+                }
+            }
+        }
     }
     return elements;
 }
@@ -200,12 +257,10 @@ export const selectAll: <Node, ElementNode extends Node>(
 ) => ElementNode[] = getSelectorFunction(
     <Node, ElementNode extends Node>(
         query: Predicate<ElementNode>,
-        elements: Node[] | null,
+        elements: Node[],
         options: InternalOptions<Node, ElementNode>,
     ): ElementNode[] =>
-        query === boolbase.falseFunc || !elements || elements.length === 0
-            ? []
-            : findAll(query, elements, options),
+        query === boolbase.falseFunc ? [] : findAll(query, elements, options),
 );
 
 /**
@@ -224,12 +279,10 @@ export const selectOne: <Node, ElementNode extends Node>(
 ) => ElementNode | null = getSelectorFunction(
     <Node, ElementNode extends Node>(
         query: Predicate<ElementNode>,
-        elements: Node[] | null,
+        elements: Node[],
         options: InternalOptions<Node, ElementNode>,
     ): ElementNode | null =>
-        query === boolbase.falseFunc || !elements || elements.length === 0
-            ? null
-            : findOne(query, elements, options),
+        query === boolbase.falseFunc ? null : findOne(query, elements, options),
 );
 
 /**

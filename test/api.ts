@@ -1,5 +1,5 @@
 import * as boolbase from "boolbase";
-import { AttributeAction, SelectorType } from "css-what";
+import { AttributeAction, parse, SelectorType } from "css-what";
 import { type AnyNode, type Element, isTag } from "domhandler";
 import * as DomUtils from "domutils";
 import { parseDocument } from "htmlparser2";
@@ -14,6 +14,9 @@ const [xmlDom] = parseDocument("<DiV id=foo><P>foo</P></DiV>", {
 }).children as Element[];
 
 const notYet = "not yet supported by css-select";
+
+const range = (length: number, start: number, step: number) =>
+    Array.from({ length }, (_, index) => start + index * step);
 
 describe("API", () => {
     describe("removes duplicates", () => {
@@ -74,6 +77,136 @@ describe("API", () => {
             const a = CSSselect.selectAll(".foo:has(+.bar)", dom);
             expect(a).toHaveLength(1);
             expect(a[0]).toStrictEqual(dom.children[0]);
+        });
+
+        const siblingCount = 200;
+        const half = siblingCount / 2;
+
+        it.each([
+            [
+                "the later siblings in document order",
+                range(half, half, 1),
+                range(half - 1, half + 1, 1),
+            ],
+            [
+                "every other sibling in reverse order",
+                range(half, siblingCount - 1, -2),
+                range(half - 1, siblingCount - 2, -2),
+            ],
+        ])(
+            "should read each sibling of the context a bounded number of times with %s",
+            (_, contextIndexes, resultIndexes) => {
+                const [div] = parseDocument(
+                    `<div>${"<b></b>".repeat(siblingCount)}</div>`,
+                ).children as Element[];
+                const { children } = div;
+                const context = contextIndexes.map((index) => children[index]);
+                let reads = 0;
+                div.children = new Proxy(children, {
+                    get(target, key, receiver) {
+                        reads++;
+                        return Reflect.get(target, key, receiver);
+                    },
+                });
+
+                expect(
+                    CSSselect.selectAll("+ b", context).map((element) =>
+                        children.indexOf(element),
+                    ),
+                ).toStrictEqual(resultIndexes);
+                expect(reads).toBeLessThanOrEqual(10 * siblingCount);
+            },
+        );
+
+        it("should keep the order of a `removeSubsets` that keeps the last of duplicates", () => {
+            const [div] = parseDocument(
+                `<div>${["a", "b", "c", "d", "e", "f"].map((id) => `<b id=${id}></b>`).join("")}</div>`,
+            ).children as Element[];
+            const { children } = div;
+            const adapter: Adapter<AnyNode, Element> = {
+                ...DomUtils,
+                isTag,
+                // The input has no nested nodes, so only duplicates are removed.
+                removeSubsets: (nodes) =>
+                    nodes.filter(
+                        (node, index) => nodes.lastIndexOf(node) === index,
+                    ),
+            };
+
+            expect(
+                CSSselect.selectAll("+ b", [children[3], children[1]], {
+                    adapter,
+                }).map((element) => element.attribs["id"]),
+            ).toStrictEqual(["c", "e"]);
+        });
+
+        it("should skip holes in an adapter's sibling list", () => {
+            const [div] = parseDocument("<div><b></b><b></b><b></b></div>")
+                .children as Element[];
+            const [a, b, c] = div.children;
+            const siblings: AnyNode[] = [];
+            siblings[0] = a;
+            siblings[2] = b;
+            siblings[3] = c;
+            const adapter: Adapter<AnyNode, Element> = {
+                ...DomUtils,
+                getSiblings: () => siblings,
+                isTag,
+            };
+
+            expect(
+                CSSselect.prepareContext([a, c], adapter, true),
+            ).toStrictEqual([a, c, b]);
+        });
+
+        it("should not search a sibling list whose next siblings are all added", () => {
+            const [div] = parseDocument(
+                `<div>${"<b></b>text".repeat(siblingCount)}</div>`,
+            ).children as Element[];
+            const { children } = div;
+            const elements = children.filter((node) => isTag(node));
+            let reads = 0;
+            const siblings = new Proxy(elements, {
+                get(target, key, receiver) {
+                    reads++;
+                    return Reflect.get(target, key, receiver);
+                },
+            });
+            // Text nodes get the element siblings, which do not list them.
+            const adapter: Adapter<AnyNode, Element> = {
+                ...DomUtils,
+                getSiblings: () => siblings,
+                isTag,
+            };
+            const texts = children.filter((node) => !isTag(node));
+
+            expect(
+                CSSselect.prepareContext(
+                    [elements[0], ...texts],
+                    adapter,
+                    true,
+                ).map((node) => children.indexOf(node)),
+            ).toStrictEqual([
+                0,
+                ...range(siblingCount, 1, 2),
+                ...range(siblingCount - 1, 2, 2),
+            ]);
+            expect(reads).toBeLessThanOrEqual(10 * siblingCount);
+        });
+
+        it("should extend a one-node context with many next siblings", () => {
+            const [div] = parseDocument(
+                `<div>${"<b></b>".repeat(200_000)}</div>`,
+            ).children as Element[];
+            const adapter: Adapter<AnyNode, Element> = {
+                ...DomUtils,
+                isTag,
+                removeSubsets: (nodes) => nodes,
+            };
+
+            expect(() =>
+                CSSselect.prepareContext(div.children[0], adapter, true),
+            ).not.toThrow();
         });
 
         it("should accept document root nodes", () => {
@@ -300,6 +433,15 @@ describe("API", () => {
 
         it("should promote universally valid", () =>
             expect(CSSselect._compileUnsafe("*, foo")).toBe(boolbase.trueFunc));
+
+        it("should respect case and root filters in tag lists", () => {
+            const query = "p,span,DIV";
+            expect(CSSselect.is(dom, query)).toBe(true);
+            expect(CSSselect.is(dom, query, { xmlMode: true })).toBe(false);
+            expect(
+                CSSselect.is(dom, query, { rootFunc: boolbase.falseFunc }),
+            ).toBe(false);
+        });
 
         it("should promote `rootFunc`", () => {
             const rootFunction = vi.fn(); // Used as a function reference.
@@ -659,6 +801,103 @@ describe("API", () => {
                     quirksMode: true,
                     pseudos: { foo: "#fOO" },
                 }),
+            ).toHaveLength(1);
+        });
+
+        it("should respect lowerCaseTags: false when xmlMode is disabled", () => {
+            const mixedCaseDom = parseDocument(
+                "<svg><linearGradient></linearGradient></svg>",
+                { lowerCaseTags: false },
+            );
+
+            expect(
+                CSSselect.selectAll("linearGradient", mixedCaseDom, {
+                    lowerCaseTags: false,
+                }),
+            ).toHaveLength(1);
+            expect(
+                CSSselect.selectAll("lineargradient", mixedCaseDom, {
+                    lowerCaseTags: false,
+                }),
+            ).toHaveLength(0);
+            expect(
+                CSSselect.selectAll("svg:has(linearGradient)", mixedCaseDom, {
+                    xmlMode: false,
+                    lowerCaseTags: false,
+                }),
+            ).toHaveLength(1);
+            expect(CSSselect.selectAll("SVG", mixedCaseDom)).toHaveLength(1);
+            expect(
+                CSSselect.selectAll("SVG", mixedCaseDom, {
+                    xmlMode: true,
+                    lowerCaseTags: true,
+                }),
+            ).toHaveLength(1);
+        });
+
+        it("should respect lowerCaseAttributeNames: false when xmlMode is disabled", () => {
+            const mixedCaseDom = parseDocument(
+                '<svg><linearGradient viewBox="0 0 10 10" type="TEXT"></linearGradient></svg><input TYPE="TEXT" lin\u{212A}="A">',
+                { lowerCaseTags: false, lowerCaseAttributeNames: false },
+            );
+
+            expect(
+                CSSselect.selectAll("[viewBox]", mixedCaseDom, {
+                    lowerCaseAttributeNames: false,
+                }),
+            ).toHaveLength(1);
+            expect(
+                CSSselect.selectAll("[viewbox]", mixedCaseDom, {
+                    lowerCaseAttributeNames: false,
+                }),
+            ).toHaveLength(0);
+            expect(
+                CSSselect.selectAll(
+                    'svg:has([viewBox="0 0 10 10"])',
+                    mixedCaseDom,
+                    { xmlMode: false, lowerCaseAttributeNames: false },
+                ),
+            ).toHaveLength(1);
+            expect(
+                CSSselect.selectAll('[type="text"]', mixedCaseDom, {
+                    lowerCaseAttributeNames: false,
+                }),
+            ).toHaveLength(1);
+            expect(
+                CSSselect.selectAll<AnyNode, Element>(
+                    '[TYPE="text"]',
+                    mixedCaseDom,
+                    { lowerCaseAttributeNames: false },
+                ).map((element) => element.name),
+            ).toEqual(["input"]);
+            expect(
+                CSSselect.selectAll('[lin\u{212A}="a"]', mixedCaseDom, {
+                    lowerCaseAttributeNames: false,
+                }),
+            ).toHaveLength(0);
+            expect(
+                CSSselect.selectAll('[TYPE="TEXT"]', mixedCaseDom, {
+                    xmlMode: true,
+                    lowerCaseAttributeNames: true,
+                }),
+            ).toHaveLength(1);
+        });
+
+        it("should not mutate parsed attribute selector names when lower-casing", () => {
+            const mixedCaseDom = parseDocument(
+                '<svg><linearGradient viewBox="0 0 10 10"></linearGradient></svg>',
+                { lowerCaseTags: false, lowerCaseAttributeNames: false },
+            );
+            const parsed = parse("[viewBox]");
+
+            expect(CSSselect.selectAll(parsed, mixedCaseDom)).toHaveLength(0);
+            expect(
+                CSSselect.selectAll(parsed, mixedCaseDom, {
+                    lowerCaseAttributeNames: false,
+                }),
+            ).toHaveLength(1);
+            expect(
+                CSSselect.selectAll(parsed, mixedCaseDom, { xmlMode: true }),
             ).toHaveLength(1);
         });
     });

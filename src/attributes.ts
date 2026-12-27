@@ -75,7 +75,13 @@ function shouldIgnoreCase<Node, ElementNode extends Node>(
         ? selector.ignoreCase
         : selector.ignoreCase === "quirks"
           ? !!options.quirksMode
-          : !options.xmlMode && caseInsensitiveAttributes.has(selector.name);
+          : !options.xmlMode &&
+            caseInsensitiveAttributes.has(
+                // HTML compares attribute names ASCII case-insensitively.
+                selector.name.replace(/[A-Z]/g, (letter) =>
+                    letter.toLowerCase(),
+                ),
+            );
 }
 
 /**
@@ -151,7 +157,7 @@ export const attributeRules: Record<
         }
 
         const regex = new RegExp(
-            `(?:^|[\\t\\n\\f\\r ])${escapeRegex(value)}(?:$|[\\t\\n\\f\\r ])`,
+            `(?:^|${whitespaceRe.source})${escapeRegex(value)}(?:$|${whitespaceRe.source})`,
             shouldIgnoreCase(data, options) ? "i" : "",
         );
 

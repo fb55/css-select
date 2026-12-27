@@ -1,10 +1,11 @@
 import * as boolbase from "boolbase";
 import { parse, type Selector, SelectorType } from "css-what";
+import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { findOne, getNextSiblings } from "../helpers/querying.js";
 import { hasScopePseudo, isTraversal } from "../helpers/selectors.js";
-import type { CompiledQuery, CompileToken, InternalOptions } from "../types.js";
+import type { CompiledQuery, InternalOptions } from "../types.js";
 import { aliases } from "./aliases.js";
 import { nthOfRegex } from "./filters.js";
 
@@ -16,7 +17,6 @@ type Subselect = <Node, ElementNode extends Node>(
     subselect: Selector[][],
     options: InternalOptions<Node, ElementNode>,
     context: Node[] | undefined,
-    compileToken: CompileToken<Node, ElementNode>,
 ) => CompiledQuery<ElementNode>;
 
 /**
@@ -75,6 +75,7 @@ function getNestedSelector<Node, ElementNode extends Node>(
         pseudos && Object.hasOwn(pseudos, token.name)
             ? pseudos[token.name]
             : undefined;
+    if (typeof userPseudo === "function") return [];
     if (token.data == null) {
         const alias =
             typeof userPseudo === "string" ? userPseudo : aliases[token.name];
@@ -87,7 +88,7 @@ function getNestedSelector<Node, ElementNode extends Node>(
     return ofMatch ? parse(ofMatch[2].trim()) : [];
 }
 
-const is: Subselect = (next, token, options, context, compileToken) => {
+const is: Subselect = (next, token, options, context) => {
     const compiledToken = compileToken(token, copyOptions(options), context);
 
     return compiledToken === boolbase.trueFunc
@@ -97,11 +98,6 @@ const is: Subselect = (next, token, options, context, compileToken) => {
           : (element) => compiledToken(element) && next(element);
 };
 
-/*
- * :not, :has, :is, :matches and :where have to compile selectors
- * doing this in src/pseudos.ts would lead to circular dependencies,
- * so we add them here
- */
 /** Pseudo selectors that compile nested selectors. */
 export const subselects: Record<string, Subselect> = {
     is,
@@ -110,7 +106,7 @@ export const subselects: Record<string, Subselect> = {
      */
     matches: is,
     where: is,
-    not(next, token, options, context, compileToken) {
+    not(next, token, options, context) {
         const compiledToken = compileToken(
             token,
             copyOptions(options),
@@ -127,8 +123,6 @@ export const subselects: Record<string, Subselect> = {
         next: CompiledQuery<ElementNode>,
         subselect: Selector[][],
         options: InternalOptions<Node, ElementNode>,
-        _context: Node[] | undefined,
-        compileToken: CompileToken<Node, ElementNode>,
     ): CompiledQuery<ElementNode> {
         const { adapter } = options;
 

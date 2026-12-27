@@ -4,7 +4,6 @@ import { getElementParent } from "./helpers/querying.js";
 import { compilePseudoSelector } from "./pseudo-selectors/index.js";
 import type {
     CompiledQuery,
-    CompileToken,
     InternalOptions,
     InternalSelector,
 } from "./types.js";
@@ -19,7 +18,6 @@ import type {
  * @param selector Selector used to match elements.
  * @param options Options that control this operation.
  * @param context Context nodes used to scope selector matching.
- * @param compileToken Function used to compile nested selector tokens.
  * @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
  * @param hasScope Whether the selector contains `:scope`.
  * @param hasTraversal Whether the selector so far contains a traversal.
@@ -30,7 +28,6 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
     selector: InternalSelector,
     options: InternalOptions<Node, ElementNode>,
     context: Node[] | undefined,
-    compileToken: CompileToken<Node, ElementNode>,
     hasExpensiveSubselector: boolean,
     hasScope: boolean,
     hasTraversal: boolean,
@@ -54,19 +51,19 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 );
             }
 
-            if (!options.xmlMode || options.lowerCaseAttributeNames) {
-                selector.name = selector.name.toLowerCase();
+            let attribute = selector;
+
+            if (options.lowerCaseAttributeNames ?? !options.xmlMode) {
+                const lowerName = selector.name.toLowerCase();
+                if (lowerName !== selector.name) {
+                    attribute = { ...selector, name: lowerName };
+                }
             }
-            return attributeRules[selector.action](next, selector, options);
+
+            return attributeRules[attribute.action](next, attribute, options);
         }
         case SelectorType.Pseudo: {
-            return compilePseudoSelector(
-                next,
-                selector,
-                options,
-                context,
-                compileToken,
-            );
+            return compilePseudoSelector(next, selector, options, context);
         }
         // Tags
         case SelectorType.Tag: {
@@ -78,7 +75,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
 
             let { name } = selector;
 
-            if (!options.xmlMode || options.lowerCaseTags) {
+            if (options.lowerCaseTags ?? !options.xmlMode) {
                 name = name.toLowerCase();
             }
 
@@ -89,11 +86,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
 
         // Traversal
         case SelectorType.Descendant: {
-            if (
-                !hasExpensiveSubselector ||
-                cacheResults === false ||
-                typeof WeakMap === "undefined"
-            ) {
+            if (!hasExpensiveSubselector || cacheResults === false) {
                 return function isDescendant(element: ElementNode): boolean {
                     let current: ElementNode | null = element;
 
