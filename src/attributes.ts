@@ -151,7 +151,7 @@ export const attributeRules: Record<
         }
 
         const regex = new RegExp(
-            `(?:^|[\\t\\n\\f\\r ])${escapeRegex(value)}(?:$|[\\t\\n\\f\\r ])`,
+            `(?:^|${whitespaceRe.source})${escapeRegex(value)}(?:$|${whitespaceRe.source})`,
             shouldIgnoreCase(data, options) ? "i" : "",
         );
 
