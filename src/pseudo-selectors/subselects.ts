@@ -75,6 +75,7 @@ function getNestedSelector<Node, ElementNode extends Node>(
         pseudos && Object.hasOwn(pseudos, token.name)
             ? pseudos[token.name]
             : undefined;
+    if (typeof userPseudo === "function") return [];
     if (token.data == null) {
         const alias =
             typeof userPseudo === "string" ? userPseudo : aliases[token.name];

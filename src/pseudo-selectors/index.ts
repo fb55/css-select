@@ -48,6 +48,12 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
             ? options.pseudos[name]
             : undefined;
 
+    if (typeof userPseudo === "function") {
+        verifyPseudoArguments(userPseudo, name, data, 1);
+
+        return (element) => userPseudo(element, data) && next(element);
+    }
+
     const stringPseudo =
         typeof userPseudo === "string" ? userPseudo : aliases[name];
 
@@ -59,12 +65,6 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
         // The alias has to be parsed here, to make sure options are respected.
         const alias = parse(stringPseudo);
         return subselects["is"](next, alias, options, context);
-    }
-
-    if (typeof userPseudo === "function") {
-        verifyPseudoArguments(userPseudo, name, data, 1);
-
-        return (element) => userPseudo(element, data) && next(element);
     }
 
     if (Object.hasOwn(filters, name)) {
