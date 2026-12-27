@@ -20,11 +20,6 @@ const textControl = `input:not(${nonRequirableTypes},[type=checkbox i],[type=rad
  */
 const requirableInput = `input:not(${nonRequirableTypes})`;
 
-const disabledByFieldset = `:is(
-    fieldset[disabled] > :not(legend:first-of-type),
-    fieldset[disabled] > :not(legend:first-of-type) *
-)`;
-
 /**
  * Aliases are pseudos that are expressed as selectors.
  */
@@ -37,12 +32,18 @@ export const aliases: Record<string, string> = {
     // Forms
 
     // https://html.spec.whatwg.org/multipage/scripting.html#disabled-elements
-    disabled: `:is(
-        :is(button, input, select, textarea, optgroup, option, fieldset)[disabled],
-        optgroup[disabled] > option,
-        :is(button, input, select, textarea, fieldset)${disabledByFieldset},
-        :is(optgroup, option):is(select[disabled] *, select${disabledByFieldset} *)
-    )`,
+    /*
+     * A control is never a legend, so its own parent needs no legend test.
+     * Tests with a combinator keep their order (the last runs first) and answers.
+     */
+    disabled: `
+        :is(button, input, select, textarea, fieldset):is(
+            [disabled],
+            fieldset[disabled] > *,
+            :not(fieldset > legend:first-of-type):is(fieldset[disabled] > *) *
+        ),
+        :is(optgroup, option)[disabled],
+        optgroup[disabled] > option`,
     enabled:
         ":is(button, input, select, textarea, optgroup, option, fieldset):not(:disabled)",
     checked:
