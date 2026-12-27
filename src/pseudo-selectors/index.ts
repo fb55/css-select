@@ -20,32 +20,6 @@ import { filters } from "./filters.js";
 import { pseudos, verifyPseudoArguments } from "./pseudos.js";
 import { subselects } from "./subselects.js";
 
-const allFilterNames = new Set(Object.keys(filters));
-
-const filtersWithArguments = new Set([
-    "contains",
-    "icontains",
-    "nth-child",
-    "nth-last-child",
-    "nth-of-type",
-    "nth-last-of-type",
-    "lang",
-]);
-
-for (const filterName of filtersWithArguments) {
-    if (!allFilterNames.has(filterName)) {
-        throw new Error(
-            `Unknown filter in filtersWithArguments: ${filterName}`,
-        );
-    }
-}
-
-const filtersWithoutArguments = new Set(
-    [...allFilterNames].filter(
-        (filterName) => !filtersWithArguments.has(filterName),
-    ),
-);
-
 /**
  * Compile a pseudo selector into an executable query function.
  * @param next Matcher to run after this matcher succeeds.
@@ -60,10 +34,6 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
     context: Node[] | undefined,
 ): CompiledQuery<ElementNode> {
     const { name, data } = selector;
-
-    if (data === null && Object.hasOwn(subselects, name)) {
-        throw new Error(`Pseudo-class :${name} requires an argument`);
-    }
 
     if (Array.isArray(data)) {
         if (!Object.hasOwn(subselects, name)) {
@@ -89,7 +59,7 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
 
     if (typeof stringPseudo === "string") {
         if (data != null) {
-            throw new Error(`Pseudo-class :${name} doesn't have any arguments`);
+            throw new Error(`Pseudo ${name} doesn't have any arguments`);
         }
 
         // The alias has to be parsed here, to make sure options are respected.
@@ -97,16 +67,16 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
         return subselects["is"](next, alias, options, context);
     }
 
+    if (
+        data === null &&
+        (Object.hasOwn(subselects, name) ||
+            (Object.hasOwn(filters, name) && filters[name].length > 3))
+    ) {
+        throw new Error(`Pseudo-class :${name} requires an argument`);
+    }
+
     if (Object.hasOwn(filters, name)) {
-        if (data === null && filtersWithArguments.has(name)) {
-            throw new Error(`Pseudo-class :${name} requires an argument`);
-        }
-
-        if (data !== null && filtersWithoutArguments.has(name)) {
-            throw new Error(`Pseudo-class :${name} doesn't have any arguments`);
-        }
-
-        return filters[name](next, data as string, options, context);
+        return filters[name](next, options, context, data as string);
     }
 
     if (Object.hasOwn(pseudos, name)) {
