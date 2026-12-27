@@ -3,10 +3,13 @@ import {
     AttributeAction,
     type AttributeSelector,
     isTraversal as isTraversalBase,
+    parse,
     SelectorType,
     type Traversal,
 } from "css-what";
-import type { InternalSelector } from "../types.js";
+import { aliases } from "../pseudo-selectors/aliases.js";
+import { nthOfRegex } from "../pseudo-selectors/filters.js";
+import type { InternalOptions, InternalSelector } from "../types.js";
 
 /**
  * Check whether a selector token performs traversal.
@@ -166,4 +169,81 @@ export function hasScopePseudo(t: InternalSelector): boolean {
             (Array.isArray(t.data) &&
                 t.data.some((data) => data.some(hasScopePseudo))))
     );
+}
+
+/**
+ * Whether a token depends on `:scope`, including a `:scope` written in the
+ * string `of S` argument of `:nth-child()` or `:nth-last-child()`.
+ *
+ * `hasScopePseudo` only looks at array `data`. It stays unchanged because
+ * absolutizing relative selectors relies on that narrower check.
+ * @param token Selector token under inspection.
+ * @param options Options whose pseudo aliases can introduce a scope dependency.
+ * @param seenAliases Alias names already expanded, to stop alias cycles.
+ */
+export function hasScopeDependency<Node, ElementNode extends Node>(
+    token: InternalSelector,
+    options?: Pick<InternalOptions<Node, ElementNode>, "pseudos">,
+    seenAliases?: Set<string>,
+): boolean {
+    if (hasScopePseudo(token)) {
+        return true;
+    }
+    if (token.type !== SelectorType.Pseudo) {
+        return false;
+    }
+    if (Array.isArray(token.data)) {
+        return token.data.some((group) =>
+            group.some((nested) =>
+                hasScopeDependency(nested, options, seenAliases),
+            ),
+        );
+    }
+
+    const userPseudo =
+        options?.pseudos && Object.hasOwn(options.pseudos, token.name)
+            ? options.pseudos[token.name]
+            : undefined;
+
+    // Argument-free string aliases compile as :is(), so :scope inside them counts.
+    if (token.data == null) {
+        const alias =
+            typeof userPseudo === "string" ? userPseudo : aliases[token.name];
+        if (typeof alias !== "string" || seenAliases?.has(token.name)) {
+            return false;
+        }
+        const nextSeen = new Set(seenAliases);
+        nextSeen.add(token.name);
+        try {
+            return parse(alias).some((group) =>
+                group.some((nested) =>
+                    hasScopeDependency(nested, options, nextSeen),
+                ),
+            );
+        } catch {
+            return false;
+        }
+    }
+
+    // An overridden :nth-child() does not interpret its of-selector argument.
+    if (
+        userPseudo !== undefined ||
+        typeof token.data !== "string" ||
+        (token.name !== "nth-child" && token.name !== "nth-last-child")
+    ) {
+        return false;
+    }
+    const ofMatch = token.data.match(nthOfRegex);
+    if (!ofMatch) {
+        return false;
+    }
+    try {
+        return parse(ofMatch[2].trim()).some((group) =>
+            group.some((nested) =>
+                hasScopeDependency(nested, options, seenAliases),
+            ),
+        );
+    } catch {
+        return false;
+    }
 }

@@ -3,7 +3,7 @@ import { parse, type Selector, SelectorType } from "css-what";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { findOne, getNextSiblings } from "../helpers/querying.js";
-import { hasScopePseudo, isTraversal } from "../helpers/selectors.js";
+import { hasScopeDependency, isTraversal } from "../helpers/selectors.js";
 import type { CompiledQuery, CompileToken, InternalOptions } from "../types.js";
 import { aliases } from "./aliases.js";
 import { nthOfRegex } from "./filters.js";
@@ -43,7 +43,7 @@ function isContextDependent<Node, ElementNode extends Node>(
             ((isNested ? sel.some(isTraversal) : isTraversal(sel[0])) ||
                 sel.some(
                     (t) =>
-                        hasScopePseudo(t) ||
+                        hasScopeDependency(t, options) ||
                         (!!options.relativeSubselectors &&
                             isContextDependent(
                                 getNestedSelector(t, options),
