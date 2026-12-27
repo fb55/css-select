@@ -83,10 +83,13 @@ export function compile<Node, ElementNode extends Node>(
     const convertedOptions = convertOptionFormats(options);
     const next = _compileUnsafe(selector, convertedOptions, context);
 
-    return next === boolbase.falseFunc
-        ? boolbase.falseFunc
-        : (element: Node) =>
-              convertedOptions.adapter.isTag(element) && next(element);
+    if (next === boolbase.falseFunc) return boolbase.falseFunc;
+
+    function isMatch(element: Node): boolean {
+        return convertedOptions.adapter.isTag(element) && next(element);
+    }
+    if (next.shouldTestNextSiblings) isMatch.shouldTestNextSiblings = true;
+    return isMatch;
 }
 /**
  * Like `compile`, but does not add a check if elements are tags.
@@ -103,6 +106,9 @@ export function _compileUnsafe<Node, ElementNode extends Node>(
         typeof selector === "string" ? parse(selector) : selector,
         convertOptionFormats(options),
         context,
+        false,
+        // A top-level query expands next siblings (see `prepareContext`).
+        true,
     );
 }
 
