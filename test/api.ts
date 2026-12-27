@@ -451,6 +451,15 @@ describe("API", () => {
                 }),
             ).toBe(rootFunction);
         });
+
+        it("should not modify `boolbase.falseFunc`", () => {
+            expect(CSSselect.compile(":scope + :not(*)")).toBe(
+                boolbase.falseFunc,
+            );
+            expect(boolbase.falseFunc).not.toHaveProperty(
+                "shouldTestNextSiblings",
+            );
+        });
     });
 
     describe(":matches", () => {

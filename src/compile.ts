@@ -195,7 +195,10 @@ export function compileToken<Node, ElementNode extends Node>(
                   };
     }
 
-    query.shouldTestNextSiblings = shouldTestNextSiblings;
+    // `boolbase.falseFunc` is shared; it never matches, so it needs no flag.
+    if (query !== boolbase.falseFunc) {
+        query.shouldTestNextSiblings = shouldTestNextSiblings;
+    }
 
     return query;
 }
