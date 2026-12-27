@@ -112,7 +112,7 @@ export function compileToken<Node, ElementNode extends Node>(
         const { adapter, xmlMode, lowerCaseTags } = options;
         const names = new Set(
             token.map(([{ name }]) =>
-                !xmlMode || lowerCaseTags ? name.toLowerCase() : name,
+                (lowerCaseTags ?? !xmlMode) ? name.toLowerCase() : name,
             ),
         );
         function isMatch(element: ElementNode): boolean {
