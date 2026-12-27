@@ -210,10 +210,15 @@ describe(":contains", () => {
             );
 
             for (const shouldCacheResults of [true, false]) {
-                const select = (selector: string) =>
-                    CSSselect.selectAll<AnyNode, Element>(selector, dom, {
-                        cacheResults: shouldCacheResults,
-                    }).map((element) => element.name);
+                function select(selector: string) {
+                    return CSSselect.selectAll<AnyNode, Element>(
+                        selector,
+                        dom,
+                        {
+                            cacheResults: shouldCacheResults,
+                        },
+                    ).map((element) => element.name);
+                }
 
                 expect(select(":contains(needle)")).toStrictEqual(contains);
                 expect(select(":contains(needle) > *")).toStrictEqual(children);

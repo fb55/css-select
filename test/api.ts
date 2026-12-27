@@ -15,8 +15,9 @@ const [xmlDom] = parseDocument("<DiV id=foo><P>foo</P></DiV>", {
 
 const notYet = "not yet supported by css-select";
 
-const range = (length: number, start: number, step: number) =>
-    Array.from({ length }, (_, index) => start + index * step);
+function range(length: number, start: number, step: number): number[] {
+    return Array.from({ length }, (_, index) => start + index * step);
+}
 
 describe("API", () => {
     describe("removes duplicates", () => {
@@ -261,10 +262,12 @@ describe("API", () => {
 
         it("should test a list's alternatives in order, up to the first match", () => {
             const seen: string[] = [];
-            const record = (name: string, isMatch: boolean) => () => {
-                seen.push(name);
-                return isMatch;
-            };
+            function record(name: string, isMatch: boolean) {
+                return () => {
+                    seen.push(name);
+                    return isMatch;
+                };
+            }
             const pseudos = {
                 a: record("a", false),
                 b: record("b", true),
@@ -450,6 +453,83 @@ describe("API", () => {
                     rootFunc: rootFunction,
                 }),
             ).toBe(rootFunction);
+        });
+
+        it("should not modify `boolbase.falseFunc`", () => {
+            expect(CSSselect.compile(":scope + :not(*)")).toBe(
+                boolbase.falseFunc,
+            );
+            expect(boolbase.falseFunc).not.toHaveProperty(
+                "shouldTestNextSiblings",
+            );
+        });
+
+        it("should validate later alternatives after a universal selector", () => {
+            expect(() => CSSselect.compile("*, :unmatched(foo)")).toThrow(
+                "Unknown pseudo-class :unmatched",
+            );
+        });
+
+        it("should expand next siblings when a universal selector shares a list with a sibling combinator", () => {
+            const document = parseDocument("<p>1</p><p>2</p>");
+            const [first, second] = document.children as Element[];
+
+            expect(CSSselect.selectAll("*, :scope + p", first)).toStrictEqual([
+                first,
+                second,
+            ]);
+            expect(CSSselect.selectAll(":scope + p, *", first)).toStrictEqual([
+                first,
+                second,
+            ]);
+            expect(CSSselect.selectAll("*", first)).toStrictEqual([]);
+            // A sibling alternative compiled to `falseFunc` adds no flag to a list that matches every element.
+            expect(
+                CSSselect.selectAll("*, :scope + :not(*)", first),
+            ).toStrictEqual([]);
+            // This `:has()` argument doesn't match every element, so it needs the original flag.
+            expect(
+                CSSselect.selectAll(
+                    ":has(:is(:scope) + p, + :not(*))",
+                    document,
+                ),
+            ).toStrictEqual([first]);
+
+            const compiled = CSSselect.compile(
+                "*, :scope + p",
+                undefined,
+                first,
+            );
+            expect(CSSselect.selectAll(compiled, first)).toStrictEqual([
+                first,
+                second,
+            ]);
+
+            const rootFunction = Object.freeze(
+                (element: Element) => element === second,
+            );
+            expect(
+                CSSselect.selectAll("*, :scope + p", first, {
+                    rootFunc: rootFunction,
+                }),
+            ).toStrictEqual([second]);
+        });
+
+        it("should preserve predicate identity in nested selector lists", () => {
+            const document = parseDocument("<div><p></p></div>");
+            const [div] = document.children as Element[];
+            function isDiv(element: AnyNode): boolean {
+                return element === div;
+            }
+
+            expect(
+                CSSselect.selectAll("div > p, :is(*, :scope + p)", document, {
+                    rootFunc: isDiv,
+                }),
+            ).toStrictEqual([div]);
+            expect(CSSselect._compileUnsafe("p:not(*, :scope + p)")).toBe(
+                boolbase.falseFunc,
+            );
         });
     });
 
@@ -676,20 +756,22 @@ describe("API", () => {
                 { name: "c", parent: 2 },
             ];
             const outer: Item[] = [2, { name: "b", parent: 1 }];
-            const children = (node: Item | "root"): Item[] =>
-                node === "root"
+            function children(node: Item | "root"): Item[] {
+                return node === "root"
                     ? [1]
                     : node === 1
                       ? outer
                       : node === 2
                         ? inner
                         : [];
-            const parentOf = (node: Item) =>
-                typeof node === "number"
+            }
+            function parentOf(node: Item) {
+                return typeof node === "number"
                     ? node === 1
                         ? null
                         : 1
                     : node.parent;
+            }
             const adapter: Adapter<Item | "root", Item> = {
                 isTag: (node): node is Item => node !== "root",
                 getName: (node) =>
@@ -752,11 +834,12 @@ describe("API", () => {
                 '<section><div id="x"></div><b></b><div id="y"></div><c></c></section>',
             );
             const options = { pseudos: { me: ":scope" } };
-            const ids = (selector: string, shouldCache: boolean) =>
-                CSSselect.selectAll<AnyNode, Element>(selector, dom, {
+            function ids(selector: string, shouldCache: boolean) {
+                return CSSselect.selectAll<AnyNode, Element>(selector, dom, {
                     ...options,
                     cacheResults: shouldCache,
                 }).map((element) => element.attribs["id"]);
+            }
 
             for (const selector of [
                 "div:has(~ :is(:nth-child(1 of :scope) ~ b ~ c))",

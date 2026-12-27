@@ -178,7 +178,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             };
         }
         case SelectorType.Sibling: {
-            const isSibling = (element: ElementNode): boolean => {
+            function isSibling(element: ElementNode): boolean {
                 const siblings = adapter.getSiblings(element);
 
                 for (const currentSibling of siblings) {
@@ -191,7 +191,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 }
 
                 return false;
-            };
+            }
 
             /*
              * Cached results are only valid while the query context stays the

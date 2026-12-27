@@ -32,6 +32,7 @@ export default defineConfig([
         },
         rules: {
             ...commonTypeScriptRules,
+            "func-style": [2, "declaration", { allowTypeAnnotation: true }],
             // Biome's useWhile writes endless loops as `while (true)`.
             "@typescript-eslint/no-unnecessary-condition": [
                 2,

@@ -100,8 +100,9 @@ describe("sortRules", () => {
             ...right,
             boundary,
         ];
-        const isPseudo = (token: { type: string }) =>
-            token.type === SelectorType.Pseudo;
+        function isPseudo(token: { type: string }) {
+            return token.type === SelectorType.Pseudo;
+        }
         const expected = [
             boundary,
             ...left.filter(isPseudo),
