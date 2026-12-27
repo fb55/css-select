@@ -301,6 +301,15 @@ describe("API", () => {
         it("should promote universally valid", () =>
             expect(CSSselect._compileUnsafe("*, foo")).toBe(boolbase.trueFunc));
 
+        it("should respect case and root filters in tag lists", () => {
+            const query = "p,span,DIV";
+            expect(CSSselect.is(dom, query)).toBe(true);
+            expect(CSSselect.is(dom, query, { xmlMode: true })).toBe(false);
+            expect(
+                CSSselect.is(dom, query, { rootFunc: boolbase.falseFunc }),
+            ).toBe(false);
+        });
+
         it("should promote `rootFunc`", () => {
             const rootFunction = vi.fn(); // Used as a function reference.
             expect(
