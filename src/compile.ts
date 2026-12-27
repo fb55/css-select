@@ -1,5 +1,5 @@
 import * as boolbase from "boolbase";
-import { type Selector, SelectorType } from "css-what";
+import { type Selector, SelectorType, type TagSelector } from "css-what";
 import { compileGeneralSelector } from "./general.js";
 import { getElementParent } from "./helpers/querying.js";
 import {
@@ -91,12 +91,14 @@ function absolutize<Node, ElementNode extends Node>(
  * @param options Options that control this operation.
  * @param compilationContext Compilation context for relative selector handling.
  * @param isHasSubselector Whether this is the outer selector of a :has pseudo.
+ * @param shouldTrackNextSiblings Whether a list that matches every element (such as `*, + p`) may still set `shouldTestNextSiblings`; only for top-level queries.
  */
 export function compileToken<Node, ElementNode extends Node>(
     selector: InternalSelector[][],
     options: InternalOptions<Node, ElementNode>,
     compilationContext?: Node[] | Node,
     isHasSubselector = false,
+    shouldTrackNextSiblings = false,
 ): CompiledQuery<ElementNode> {
     // Sort and anchor copies of the lists, so that compiling twice gives the same result.
     const token = selector.map((rules) => [...rules]);
@@ -124,13 +126,41 @@ export function compileToken<Node, ElementNode extends Node>(
         );
     }
 
+    if (
+        token.length > 2 &&
+        rootFunction === boolbase.trueFunc &&
+        token.every(
+            (rules): rules is [TagSelector] =>
+                rules.length === 1 &&
+                rules[0].type === SelectorType.Tag &&
+                rules[0].namespace == null,
+        )
+    ) {
+        const { adapter, xmlMode, lowerCaseTags } = options;
+        const names = new Set(
+            token.map(([{ name }]) =>
+                !xmlMode || lowerCaseTags ? name.toLowerCase() : name,
+            ),
+        );
+        function isMatch(element: ElementNode): boolean {
+            return names.has(adapter.getName(element));
+        }
+        isMatch.shouldTestNextSiblings = false;
+        return isMatch;
+    }
+
     let shouldTestNextSiblings = false;
+    let hasLiveSiblingAlternative = false;
+    // Set once an alternative matches every element, such as `*`: the whole list then does too.
+    let isUniversal = false;
     let query: CompiledQuery<ElementNode> = boolbase.falseFunc;
     // Three or more alternatives are tested in a loop; two match faster as one closure.
     const alternatives: CompiledQuery<ElementNode>[] | undefined =
         token.length > 2 ? [] : undefined;
 
     combineLoop: for (const rules of token) {
+        let isNextSibling = false;
+
         if (rules.length >= 2) {
             const [first, second] = rules;
             const isScope =
@@ -150,6 +180,7 @@ export function compileToken<Node, ElementNode extends Node>(
                 second.type === SelectorType.Adjacent ||
                 second.type === SelectorType.Sibling
             ) {
+                isNextSibling = true;
                 shouldTestNextSiblings = true;
             }
         }
@@ -163,13 +194,10 @@ export function compileToken<Node, ElementNode extends Node>(
                 rule,
                 options,
                 finalContext,
-                compileToken,
                 hasExpensiveSubselector,
             );
 
-            const quality = getQuality(rule);
-
-            if (quality === 0) {
+            if (!isUniversal && getQuality(rule) === 0) {
                 hasExpensiveSubselector = true;
             }
 
@@ -179,9 +207,12 @@ export function compileToken<Node, ElementNode extends Node>(
             }
         }
 
-        // If we have a function that always returns true, we can stop here.
-        if (next === rootFunction) {
-            return rootFunction;
+        hasLiveSiblingAlternative ||= isNextSibling;
+
+        // Compile remaining alternatives for errors and sibling flags.
+        if (isUniversal || next === rootFunction) {
+            isUniversal = true;
+            continue;
         }
 
         if (alternatives === undefined) {
@@ -189,6 +220,12 @@ export function compileToken<Node, ElementNode extends Node>(
         } else {
             alternatives.push(next);
         }
+    }
+
+    if (isUniversal) {
+        return shouldTrackNextSiblings && hasLiveSiblingAlternative
+            ? withNextSiblings(rootFunction)
+            : rootFunction;
     }
 
     if (alternatives !== undefined && alternatives.length > 0) {
@@ -203,11 +240,23 @@ export function compileToken<Node, ElementNode extends Node>(
                   };
     }
 
-    query.shouldTestNextSiblings = shouldTestNextSiblings;
+    // `boolbase.falseFunc` is shared; it never matches, so it needs no flag.
+    if (query !== boolbase.falseFunc) {
+        query.shouldTestNextSiblings = shouldTestNextSiblings;
+    }
 
     return query;
 }
 
 function or<T>(a: Predicate<T>, b: Predicate<T>): Predicate<T> {
     return (element) => a(element) || b(element);
+}
+
+// Separate scope so the wrapper does not retain compileToken's locals.
+function withNextSiblings<T>(predicate: Predicate<T>): CompiledQuery<T> {
+    function isMatch(element: T): boolean {
+        return predicate(element);
+    }
+    isMatch.shouldTestNextSiblings = true;
+    return isMatch;
 }

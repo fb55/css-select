@@ -211,10 +211,15 @@ describe(":contains", () => {
             );
 
             for (const shouldCacheResults of [true, false]) {
-                const select = (selector: string) =>
-                    CSSselect.selectAll<AnyNode, Element>(selector, dom, {
-                        cacheResults: shouldCacheResults,
-                    }).map((element) => element.name);
+                function select(selector: string) {
+                    return CSSselect.selectAll<AnyNode, Element>(
+                        selector,
+                        dom,
+                        {
+                            cacheResults: shouldCacheResults,
+                        },
+                    ).map((element) => element.name);
+                }
 
                 expect(select(":contains(needle)")).toStrictEqual(contains);
                 expect(select(":contains(needle) > *")).toStrictEqual(children);
@@ -400,6 +405,41 @@ describe(":has", () => {
         ).toHaveLength(1);
     });
 
+    it("should reuse an ancestor's result when a function overrides a built-in alias with traversals", () => {
+        const dom = parseDocument(
+            "<div><div><div><button></button></div></div></div>",
+        );
+        let directCalls = 0;
+
+        expect(
+            CSSselect.selectAll("div:has(button:disabled)", dom, {
+                relativeSubselectors: true,
+                pseudos: {
+                    disabled: () => {
+                        directCalls++;
+                        return false;
+                    },
+                },
+            }),
+        ).toHaveLength(0);
+        expect(directCalls).toBe(1);
+
+        let indirectCalls = 0;
+
+        expect(
+            CSSselect.selectAll("div:has(:enabled)", dom, {
+                relativeSubselectors: true,
+                pseudos: {
+                    disabled: () => {
+                        indirectCalls++;
+                        return true;
+                    },
+                },
+            }),
+        ).toHaveLength(0);
+        expect(indirectCalls).toBe(1);
+    });
+
     it.each([
         {
             selector: ".p:has(+ .a:not(.b))",
@@ -546,16 +586,17 @@ describe(":has", () => {
                 Element
             >("#m, #s, #i", document);
 
-            const isMatch = (
+            function isMatch(
                 selector: string,
                 scope: Element,
                 element: Element,
-            ) =>
-                CSSselect.compile<AnyNode, Element>(
+            ) {
+                return CSSselect.compile<AnyNode, Element>(
                     selector,
                     { xmlMode: false, relativeSelector: false, cacheResults },
                     scope,
                 )(element);
+            }
 
             expect(isMatch(":has(:scope .b)", inner, inner)).toBe(false);
             expect(isMatch(":has(:scope .b)", inner, section)).toBe(true);
@@ -680,12 +721,12 @@ describe(":has", () => {
             );
 
             // With relativeSubselectors enabled, explicit :scope still refers to the query scope.
-            const isRelativeMatch = (
+            function isRelativeMatch(
                 selector: string,
                 scope: Element,
                 element: Element,
-            ) =>
-                CSSselect.compile<AnyNode, Element>(
+            ) {
+                return CSSselect.compile<AnyNode, Element>(
                     selector,
                     {
                         xmlMode: false,
@@ -695,6 +736,7 @@ describe(":has", () => {
                     },
                     scope,
                 )(element);
+            }
 
             expect(isRelativeMatch(":has(:scope .b)", inner, inner)).toBe(
                 false,
@@ -844,6 +886,94 @@ describe(":required", () => {
     });
 });
 
+describe("user-defined pseudo functions overriding built-in aliases", () => {
+    it("should invoke a function override instead of the built-in alias", () => {
+        const dom = parseDocument(
+            '<button id="custom" data-disabled="1"></button><button id="native" disabled></button>',
+        );
+        const options = {
+            pseudos: {
+                disabled: (element: Element) =>
+                    element.attribs["data-disabled"] === "1",
+            },
+        };
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(
+                ":disabled",
+                dom,
+                options,
+            ).map((element) => element.attribs["id"]),
+        ).toStrictEqual(["custom"]);
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(":enabled", dom, options).map(
+                (element) => element.attribs["id"],
+            ),
+        ).toStrictEqual(["native"]);
+    });
+
+    const linkOverrides = { link: () => true, "any-link": ":link" };
+
+    it.each([
+        { selector: "div:has(a:link)", pseudos: linkOverrides, ids: ["with"] },
+        {
+            selector: "div:has(a:any-link)",
+            pseudos: linkOverrides,
+            ids: ["with"],
+        },
+    ])(
+        "should not follow the alias a function replaces in $selector",
+        ({ selector, pseudos, ids }) => {
+            const dom = parseDocument(
+                '<div id="with"><a href="/a"></a></div><div id="without"></div>',
+            );
+
+            for (const isCacheResults of [true, false]) {
+                expect(
+                    CSSselect.selectAll<AnyNode, Element>(selector, dom, {
+                        relativeSubselectors: true,
+                        cacheResults: isCacheResults,
+                        pseudos,
+                    }).map((element) => element.attribs["id"]),
+                ).toStrictEqual(ids);
+            }
+        },
+    );
+
+    it("should support parameterized function overrides on built-in aliases", () => {
+        const dom = parseDocument(
+            '<a id="a" href="/a" data-kind="custom"></a><a id="b" href="/b" data-kind="other"></a>',
+        );
+        const options = {
+            pseudos: {
+                link: (element: Element, kind?: string | null) =>
+                    element.attribs["data-kind"] === kind,
+            },
+        };
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(
+                ":link(custom)",
+                dom,
+                options,
+            ).map((element) => element.attribs["id"]),
+        ).toStrictEqual(["a"]);
+
+        expect(() => CSSselect.compile(":link", options)).toThrow(
+            "Pseudo-class :link requires an argument",
+        );
+
+        expect(() =>
+            CSSselect.compile(":disabled(foo)", {
+                pseudos: {
+                    disabled: (element: Element) => element.name === "button",
+                },
+            }),
+        ).toThrow("Pseudo-class :disabled doesn't have any arguments");
+    });
+});
+
 describe(":nth-child(An+B of S)", () => {
     it("should select odd elements matching selector", () => {
         const dom = parseDocument(`
@@ -977,6 +1107,17 @@ describe(":lang", () => {
     });
 });
 
+/**
+ * Returns which of `:read-only` and `:read-write` match an element in `html`.
+ * @param html Markup to parse.
+ */
+function matchedPseudos(html: string): string[] {
+    const dom = parseDocument(html);
+    return [":read-only", ":read-write"].filter(
+        (pseudo) => CSSselect.selectOne(pseudo, dom) !== null,
+    );
+}
+
 describe(":read-only and :read-write", () => {
     it("should match", () => {
         const dom = parseDocument(`
@@ -997,5 +1138,65 @@ describe(":read-only and :read-write", () => {
         expect(
             CSSselect.selectAll<AnyNode, Element>(":read-write", dom),
         ).toHaveLength(2);
+    });
+
+    // A missing or invalid `type` is the Text state, which `readonly` applies to.
+    it.each(["", ' type="bogus"', ' type=""'])(
+        "should treat <input%s> as a text control",
+        (attributes) => {
+            expect(matchedPseudos(`<input${attributes}>`)).toStrictEqual([
+                ":read-write",
+            ]);
+            expect(
+                matchedPseudos(`<input${attributes} readonly>`),
+            ).toStrictEqual([":read-only"]);
+        },
+    );
+
+    // Disabled controls are not mutable, so they are not read-write.
+    it("should treat a disabled input as read-only", () => {
+        expect(matchedPseudos("<input disabled>")).toStrictEqual([
+            ":read-only",
+        ]);
+    });
+
+    // https://html.spec.whatwg.org/multipage/input.html#input-type-attr-summary
+    it("should match the default input type and exclude non-text types in XML mode", () => {
+        const options = { xmlMode: true };
+        const dom = parseDocument(
+            `<form>
+                <input id="editable" type="bogus"/>
+                <input id="hidden" type="HIDDEN"/>
+                <input id="range" type="RANGE"/>
+                <input id="color" type="COLOR"/>
+                <input id="checkbox" type="CHECKBOX"/>
+                <input id="radio" type="RADIO"/>
+                <input id="file" type="FILE"/>
+                <input id="submit" type="SUBMIT"/>
+                <input id="image" type="IMAGE"/>
+                <input id="reset" type="RESET"/>
+                <input id="button" type="BUTTON"/>
+            </form>`,
+            options,
+        );
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(
+                ":read-write",
+                dom,
+                options,
+            ).map((element) => element.attribs["id"]),
+        ).toStrictEqual(["editable"]);
+    });
+
+    it("should treat a disabled textarea as read-only", () => {
+        expect(matchedPseudos("<textarea></textarea>")).toStrictEqual([
+            ":read-write",
+        ]);
+        expect(matchedPseudos("<textarea readonly></textarea>")).toStrictEqual([
+            ":read-only",
+        ]);
+        expect(matchedPseudos("<textarea disabled></textarea>")).toStrictEqual([
+            ":read-only",
+        ]);
     });
 });
