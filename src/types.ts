@@ -197,6 +197,8 @@ export interface InternalOptions<
 > extends Options<Node, ElementNode> {
     adapter: Adapter<Node, ElementNode>;
     equals: (a: Node, b: Node) => boolean;
+    /** Inside a built-in alias: the caller's options, without `context` and `rootFunc`. */
+    callerOptions?: InternalOptions<Node, ElementNode>;
 }
 
 /**
