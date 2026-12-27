@@ -4,7 +4,6 @@ import { getElementParent } from "./helpers/querying.js";
 import { compilePseudoSelector } from "./pseudo-selectors/index.js";
 import type {
     CompiledQuery,
-    CompileToken,
     InternalOptions,
     InternalSelector,
 } from "./types.js";
@@ -19,7 +18,6 @@ import type {
  * @param selector Selector used to match elements.
  * @param options Options that control this operation.
  * @param context Context nodes used to scope selector matching.
- * @param compileToken Function used to compile nested selector tokens.
  * @param hasExpensiveSubselector Whether the selector contains expensive subselectors.
  * @param hasScope Whether the selector contains `:scope`.
  */
@@ -28,7 +26,6 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
     selector: InternalSelector,
     options: InternalOptions<Node, ElementNode>,
     context: Node[] | undefined,
-    compileToken: CompileToken<Node, ElementNode>,
     hasExpensiveSubselector: boolean,
     hasScope: boolean,
 ): CompiledQuery<ElementNode> {
@@ -56,13 +53,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             return attributeRules[selector.action](next, selector, options);
         }
         case SelectorType.Pseudo: {
-            return compilePseudoSelector(
-                next,
-                selector,
-                options,
-                context,
-                compileToken,
-            );
+            return compilePseudoSelector(next, selector, options, context);
         }
         // Tags
         case SelectorType.Tag: {

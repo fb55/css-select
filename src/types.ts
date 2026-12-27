@@ -210,13 +210,3 @@ export interface CompiledQuery<ElementNode> {
  */
 export type Query<ElementNode> =
     string | CompiledQuery<ElementNode> | Selector[][];
-
-/**
- * Function used to compile parsed selector tokens.
- */
-export type CompileToken<Node, ElementNode extends Node> = (
-    token: InternalSelector[][],
-    options: InternalOptions<Node, ElementNode>,
-    context?: Node[] | Node,
-    isHasSubselector?: boolean,
-) => CompiledQuery<ElementNode>;

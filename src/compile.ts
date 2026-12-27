@@ -133,7 +133,6 @@ export function compileToken<Node, ElementNode extends Node>(
                 rule,
                 options,
                 finalContext,
-                compileToken,
                 hasExpensiveSubselector,
                 hasScope,
             );
