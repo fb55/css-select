@@ -210,10 +210,15 @@ describe(":contains", () => {
             );
 
             for (const shouldCacheResults of [true, false]) {
-                const select = (selector: string) =>
-                    CSSselect.selectAll<AnyNode, Element>(selector, dom, {
-                        cacheResults: shouldCacheResults,
-                    }).map((element) => element.name);
+                function select(selector: string) {
+                    return CSSselect.selectAll<AnyNode, Element>(
+                        selector,
+                        dom,
+                        {
+                            cacheResults: shouldCacheResults,
+                        },
+                    ).map((element) => element.name);
+                }
 
                 expect(select(":contains(needle)")).toStrictEqual(contains);
                 expect(select(":contains(needle) > *")).toStrictEqual(children);
@@ -397,6 +402,41 @@ describe(":has", () => {
                 options,
             ),
         ).toHaveLength(1);
+    });
+
+    it("should reuse an ancestor's result when a function overrides a built-in alias with traversals", () => {
+        const dom = parseDocument(
+            "<div><div><div><button></button></div></div></div>",
+        );
+        let directCalls = 0;
+
+        expect(
+            CSSselect.selectAll("div:has(button:disabled)", dom, {
+                relativeSubselectors: true,
+                pseudos: {
+                    disabled: () => {
+                        directCalls++;
+                        return false;
+                    },
+                },
+            }),
+        ).toHaveLength(0);
+        expect(directCalls).toBe(1);
+
+        let indirectCalls = 0;
+
+        expect(
+            CSSselect.selectAll("div:has(:enabled)", dom, {
+                relativeSubselectors: true,
+                pseudos: {
+                    disabled: () => {
+                        indirectCalls++;
+                        return true;
+                    },
+                },
+            }),
+        ).toHaveLength(0);
+        expect(indirectCalls).toBe(1);
     });
 
     it.each([
@@ -761,6 +801,94 @@ describe(":required", () => {
                 (element) => element.attribs["id"],
             ),
         ).toEqual(["text", "checkbox", "file", "unknown", "select"]);
+    });
+});
+
+describe("user-defined pseudo functions overriding built-in aliases", () => {
+    it("should invoke a function override instead of the built-in alias", () => {
+        const dom = parseDocument(
+            '<button id="custom" data-disabled="1"></button><button id="native" disabled></button>',
+        );
+        const options = {
+            pseudos: {
+                disabled: (element: Element) =>
+                    element.attribs["data-disabled"] === "1",
+            },
+        };
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(
+                ":disabled",
+                dom,
+                options,
+            ).map((element) => element.attribs["id"]),
+        ).toStrictEqual(["custom"]);
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(":enabled", dom, options).map(
+                (element) => element.attribs["id"],
+            ),
+        ).toStrictEqual(["native"]);
+    });
+
+    const linkOverrides = { link: () => true, "any-link": ":link" };
+
+    it.each([
+        { selector: "div:has(a:link)", pseudos: linkOverrides, ids: ["with"] },
+        {
+            selector: "div:has(a:any-link)",
+            pseudos: linkOverrides,
+            ids: ["with"],
+        },
+    ])(
+        "should not follow the alias a function replaces in $selector",
+        ({ selector, pseudos, ids }) => {
+            const dom = parseDocument(
+                '<div id="with"><a href="/a"></a></div><div id="without"></div>',
+            );
+
+            for (const isCacheResults of [true, false]) {
+                expect(
+                    CSSselect.selectAll<AnyNode, Element>(selector, dom, {
+                        relativeSubselectors: true,
+                        cacheResults: isCacheResults,
+                        pseudos,
+                    }).map((element) => element.attribs["id"]),
+                ).toStrictEqual(ids);
+            }
+        },
+    );
+
+    it("should support parameterized function overrides on built-in aliases", () => {
+        const dom = parseDocument(
+            '<a id="a" href="/a" data-kind="custom"></a><a id="b" href="/b" data-kind="other"></a>',
+        );
+        const options = {
+            pseudos: {
+                link: (element: Element, kind?: string | null) =>
+                    element.attribs["data-kind"] === kind,
+            },
+        };
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(
+                ":link(custom)",
+                dom,
+                options,
+            ).map((element) => element.attribs["id"]),
+        ).toStrictEqual(["a"]);
+
+        expect(() => CSSselect.compile(":link", options)).toThrow(
+            "Pseudo-class :link requires an argument",
+        );
+
+        expect(() =>
+            CSSselect.compile(":disabled(foo)", {
+                pseudos: {
+                    disabled: (element: Element) => element.name === "button",
+                },
+            }),
+        ).toThrow("Pseudo-class :disabled doesn't have any arguments");
     });
 });
 
