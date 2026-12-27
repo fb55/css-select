@@ -211,11 +211,7 @@ export const filters: Record<string, Filter> = {
                     );
                 }
 
-                const parent = adapter.getParent(node);
-                node =
-                    parent != null && adapter.isTag(parent)
-                        ? (parent as typeof element)
-                        : null;
+                node = getElementParent(node, adapter);
             }
 
             return ranges.some((r) => r[0] === "") && next(element);
