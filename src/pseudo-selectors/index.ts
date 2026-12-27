@@ -14,7 +14,7 @@
  */
 
 import { type PseudoSelector, parse } from "css-what";
-import type { CompiledQuery, CompileToken, InternalOptions } from "../types.js";
+import type { CompiledQuery, InternalOptions } from "../types.js";
 import { aliases } from "./aliases.js";
 import { filters } from "./filters.js";
 import { pseudos, verifyPseudoArguments } from "./pseudos.js";
@@ -34,12 +34,16 @@ const filtersWithArguments = new Set([
 
 for (const filterName of filtersWithArguments) {
     if (!allFilterNames.has(filterName)) {
-        throw new Error(`Unknown filter in filtersWithArguments: ${filterName}`);
+        throw new Error(
+            `Unknown filter in filtersWithArguments: ${filterName}`,
+        );
     }
 }
 
 const filtersWithoutArguments = new Set(
-    [...allFilterNames].filter((filterName) => !filtersWithArguments.has(filterName)),
+    [...allFilterNames].filter(
+        (filterName) => !filtersWithArguments.has(filterName),
+    ),
 );
 
 /**
@@ -48,14 +52,12 @@ const filtersWithoutArguments = new Set(
  * @param selector Selector used to match elements.
  * @param options Options that control this operation.
  * @param context Context nodes used to scope selector matching.
- * @param compileToken Function used to compile nested selector tokens.
  */
 export function compilePseudoSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
     selector: PseudoSelector,
     options: InternalOptions<Node, ElementNode>,
     context: Node[] | undefined,
-    compileToken: CompileToken<Node, ElementNode>,
 ): CompiledQuery<ElementNode> {
     const { name, data } = selector;
 
@@ -68,7 +70,7 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
             throw new Error(`Unknown pseudo-class :${name}(${data})`);
         }
 
-        return subselects[name](next, data, options, context, compileToken);
+        return subselects[name](next, data, options, context);
     }
 
     const userPseudo =
@@ -76,25 +78,23 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
             ? options.pseudos[name]
             : undefined;
 
+    if (typeof userPseudo === "function") {
+        verifyPseudoArguments(userPseudo, name, data, 1);
+
+        return (element) => userPseudo(element, data) && next(element);
+    }
+
     const stringPseudo =
         typeof userPseudo === "string" ? userPseudo : aliases[name];
 
     if (typeof stringPseudo === "string") {
         if (data != null) {
-            throw new Error(
-                `Pseudo-class :${name} doesn't have any arguments`,
-            );
+            throw new Error(`Pseudo-class :${name} doesn't have any arguments`);
         }
 
         // The alias has to be parsed here, to make sure options are respected.
         const alias = parse(stringPseudo);
-        return subselects["is"](next, alias, options, context, compileToken);
-    }
-
-    if (typeof userPseudo === "function") {
-        verifyPseudoArguments(userPseudo, name, data, 1);
-
-        return (element) => userPseudo(element, data) && next(element);
+        return subselects["is"](next, alias, options, context);
     }
 
     if (Object.hasOwn(filters, name)) {
@@ -106,13 +106,7 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
             throw new Error(`Pseudo-class :${name} doesn't have any arguments`);
         }
 
-        return filters[name](
-            next,
-            data as string,
-            options,
-            context,
-            compileToken,
-        );
+        return filters[name](next, data as string, options, context);
     }
 
     if (Object.hasOwn(pseudos, name)) {
