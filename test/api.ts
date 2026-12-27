@@ -15,8 +15,9 @@ const [xmlDom] = parseDocument("<DiV id=foo><P>foo</P></DiV>", {
 
 const notYet = "not yet supported by css-select";
 
-const range = (length: number, start: number, step: number) =>
-    Array.from({ length }, (_, index) => start + index * step);
+function range(length: number, start: number, step: number): number[] {
+    return Array.from({ length }, (_, index) => start + index * step);
+}
 
 describe("API", () => {
     describe("removes duplicates", () => {
@@ -261,10 +262,12 @@ describe("API", () => {
 
         it("should test a list's alternatives in order, up to the first match", () => {
             const seen: string[] = [];
-            const record = (name: string, isMatch: boolean) => () => {
-                seen.push(name);
-                return isMatch;
-            };
+            function record(name: string, isMatch: boolean) {
+                return () => {
+                    seen.push(name);
+                    return isMatch;
+                };
+            }
             const pseudos = {
                 a: record("a", false),
                 b: record("b", true),

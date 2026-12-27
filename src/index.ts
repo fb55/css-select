@@ -44,7 +44,9 @@ function readTextContent(node: DomHandlerNode): string {
     return text;
 }
 
-const isEqualDefault = <Node>(a: Node, b: Node) => a === b;
+function isEqualDefault<Node>(a: Node, b: Node) {
+    return a === b;
+}
 const defaultOptions: InternalOptions<DomHandlerNode, DomHandlerElement> = {
     adapter: { ...DomUtils, isTag, getText: readTextContent },
     equals: isEqualDefault,

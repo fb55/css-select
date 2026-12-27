@@ -24,8 +24,9 @@ function getById(id: string): Element {
 }
 
 // NWMatcher methods
-const select = (query: string, contextNode: Node[] | Node = document): Node[] =>
-    CSSselect.selectAll(query, contextNode);
+function select(query: string, contextNode: Node[] | Node = document): Node[] {
+    return CSSselect.selectAll(query, contextNode);
+}
 
 describe("NWMatcher", () => {
     // Test whether our helper above throws
