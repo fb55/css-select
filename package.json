@@ -18,9 +18,7 @@
         "url": "https://github.com/sponsors/fb55"
     },
     "files": [
-        "dist",
-        "src",
-        "!**/*.spec.ts"
+        "dist"
     ],
     "type": "module",
     "sideEffects": false,
