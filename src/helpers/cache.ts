@@ -21,7 +21,7 @@ export function cacheParentResults<Node, ElementNode extends Node>(
     { adapter, cacheResults }: InternalOptions<Node, ElementNode>,
     isMatch: (element: ElementNode) => boolean | undefined,
 ): CompiledQuery<ElementNode> {
-    if (cacheResults === false || typeof WeakMap === "undefined") {
+    if (cacheResults === false) {
         return (element) => next(element) && isMatch(element) === true;
     }
 

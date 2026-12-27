@@ -75,7 +75,13 @@ function shouldIgnoreCase<Node, ElementNode extends Node>(
         ? selector.ignoreCase
         : selector.ignoreCase === "quirks"
           ? !!options.quirksMode
-          : !options.xmlMode && caseInsensitiveAttributes.has(selector.name);
+          : !options.xmlMode &&
+            caseInsensitiveAttributes.has(
+                // HTML compares attribute names ASCII case-insensitively.
+                selector.name.replace(/[A-Z]/g, (letter) =>
+                    letter.toLowerCase(),
+                ),
+            );
 }
 
 /**
