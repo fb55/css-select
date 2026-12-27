@@ -300,7 +300,8 @@ _As defined by CSS 4 and / or jQuery._
           elements of type `radio`.
         - [`:submit`](https://api.jquery.com/submit-selector): Selects `input`
           and `button` elements of type `submit`, including `button` elements
-          without a valid `type`.
+          without a valid `type` unless they have a `command` or `commandfor`
+          attribute or their parent is a `select`.
     - [`:is`](https://developer.mozilla.org/en-US/docs/Web/CSS/:is), as well as
       the aliases
       [`:where`](https://developer.mozilla.org/en-US/docs/Web/CSS/:where), and
