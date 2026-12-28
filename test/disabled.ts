@@ -82,6 +82,31 @@ describe(":disabled", () => {
         expect(ids(":disabled", dom)).toStrictEqual(["a", "b", "c", "d"]);
     });
 
+    it.each([true, false])(
+        "should check ancestors of an adapter with numeric nodes (cacheResults: %s)",
+        (cacheResults) => {
+            // Node 1 is a disabled fieldset, holding div 0, which holds input 2.
+            const adapter: Adapter<number, number> = {
+                isTag: (node): node is number => node >= 0,
+                getAttributeValue: (): undefined => undefined,
+                getChildren: (node) => [[2], [0], []][node],
+                getName: (node) => ["div", "fieldset", "input"][node],
+                getParent: (node) => [1, null, 0][node],
+                getSiblings: (node) => [node],
+                getText: () => "",
+                hasAttrib: (node) => node === 1,
+                removeSubsets: (nodes) => nodes,
+            };
+
+            expect(
+                CSSselect.selectAll("input:disabled", [1], {
+                    adapter,
+                    cacheResults,
+                }),
+            ).toStrictEqual([2]);
+        },
+    );
+
     it.each([
         ["nested elements", (n: number) => "<div><input>".repeat(n)],
         [
