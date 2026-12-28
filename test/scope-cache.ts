@@ -191,4 +191,41 @@ describe(":scope with cached results and nested runs", () => {
         context[0] = null as unknown as AnyNode;
         expect(query(main)).toBe(false);
     });
+
+    it("should follow the scope when selectAll removes nested elements from the context", () => {
+        const [wrap, aside] = parseDocument(
+            "<div><main><b></b></main></div><aside></aside>",
+        ).children as Element[];
+        const [main] = wrap.children;
+        const context = [wrap, main, aside];
+        const query = CSSselect.compile<AnyNode, Element>(
+            ":has(:scope:is(div main) b)",
+            { context },
+        );
+
+        expect(query(wrap)).toBe(true);
+        CSSselect.selectAll("b", context);
+        expect(context).toStrictEqual([wrap, aside]);
+        expect(query(wrap)).toBe(false);
+    });
+
+    it.each([true, false])(
+        "should not reuse descendant results of another :has() anchor with relativeSubselectors (cacheResults: %s)",
+        (cacheResults) => {
+            const dom = parseDocument("<main><div><i><b></b></i></div></main>");
+            const [main] = dom.children as Element[];
+            const [div] = main.children as Element[];
+            const compiled = CSSselect.compile<AnyNode, Element>(
+                ":has(:is(:scope:is(> i) b))",
+                { relativeSubselectors: true, cacheResults },
+                div.children,
+            );
+
+            expect([
+                compiled(div),
+                compiled(main),
+                compiled(div),
+            ]).toStrictEqual([true, false, true]);
+        },
+    );
 });

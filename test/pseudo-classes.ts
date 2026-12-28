@@ -371,23 +371,6 @@ describe(":has", () => {
         },
     );
 
-    it("should follow the scope when selectAll removes nested elements from the context", () => {
-        const [wrap, aside] = parseDocument(
-            "<div><main><b></b></main></div><aside></aside>",
-        ).children as Element[];
-        const [main] = wrap.children;
-        const context = [wrap, main, aside];
-        const query = CSSselect.compile<AnyNode, Element>(
-            ":has(:scope:is(div main) b)",
-            { context },
-        );
-
-        expect(query(wrap)).toBe(true);
-        CSSselect.selectAll("b", context);
-        expect(context).toStrictEqual([wrap, aside]);
-        expect(query(wrap)).toBe(false);
-    });
-
     it("should reuse an ancestor's result if only a nested :has() has a combinator", () => {
         const dom = parseDocument(
             "<div><div><div><span><b></b></span></div></div></div>",
@@ -790,27 +773,6 @@ describe(":has", () => {
         },
     );
 
-    it("should keep :scope descendants strict inside :has()", () => {
-        // `:scope span` needs a span inside the scope, not the scope itself.
-        const root = parseDocument("<span><b></b></span>").children[0];
-        expect(
-            CSSselect.compile<AnyNode, Element>(
-                parse(":has(:is(:scope span b))"),
-                {},
-                [root],
-            )(root),
-        ).toBe(false);
-        const html = parseDocument(
-            "<html><head></head><body><b></b></body></html>",
-        ).children[0];
-        expect(
-            CSSselect.selectAll(":scope:has(:is(:scope html b)) b", [html]),
-        ).toHaveLength(0);
-        expect(
-            CSSselect.selectAll(":scope:has(:is(:scope body b)) b", [html]),
-        ).toHaveLength(1);
-    });
-
     it("should cache :has if applicable", () => {
         const dom = parseDocument(`
             <div>
@@ -868,54 +830,6 @@ describe(":has", () => {
             }
         }
     });
-
-    it("should keep the :has() anchor when the user defines :scope", () => {
-        const dom = parseDocument('<div id="d"><p></p></div>');
-        function ids(selector: string, isScope: (element: Element) => boolean) {
-            return CSSselect.selectAll<AnyNode, Element>(selector, dom, {
-                pseudos: { scope: isScope },
-            }).map((element) => element.attribs["id"]);
-        }
-
-        expect(ids("div:has(> p)", () => false)).toStrictEqual(["d"]);
-        expect(
-            ids("div:has(> :scope)", (element) => element.name === "p"),
-        ).toStrictEqual(["d"]);
-    });
-
-    it("should anchor a parsed :has() argument that starts with a descendant combinator", () => {
-        const dom = parseDocument('<div id="d"><a></a></div>');
-        const selector = parse(":has(b)");
-        const [[, descendant, a]] = parse("b a");
-        // Parsing never starts a `:has()` argument with a descendant combinator.
-        Object.assign(selector[0][0], { data: [[descendant, a]] });
-
-        expect(
-            CSSselect.selectAll<AnyNode, Element>(selector, dom).map(
-                (element) => element.attribs["id"],
-            ),
-        ).toStrictEqual(["d"]);
-    });
-
-    it.each([true, false])(
-        "should not reuse descendant results of another :has() anchor with relativeSubselectors (cacheResults: %s)",
-        (cacheResults) => {
-            const dom = parseDocument("<main><div><i><b></b></i></div></main>");
-            const [main] = dom.children as Element[];
-            const [div] = main.children as Element[];
-            const compiled = CSSselect.compile<AnyNode, Element>(
-                ":has(:is(:scope:is(> i) b))",
-                { relativeSubselectors: true, cacheResults },
-                div.children,
-            );
-
-            expect([
-                compiled(div),
-                compiled(main),
-                compiled(div),
-            ]).toStrictEqual([true, false, true]);
-        },
-    );
 });
 
 describe(":enabled", () => {

@@ -413,4 +413,53 @@ describe(":scope and the context", () => {
 
         expect(lookups(40)).toBeLessThanOrEqual(2 * lookups(20) + 2);
     });
+
+    it("should keep :scope descendants strict inside :has()", () => {
+        // `:scope span` needs a span inside the scope, not the scope itself.
+        const root = parseDocument("<span><b></b></span>").children[0];
+        expect(
+            CSSselect.compile<AnyNode, Element>(
+                parse(":has(:is(:scope span b))"),
+                {},
+                [root],
+            )(root),
+        ).toBe(false);
+        const html = parseDocument(
+            "<html><head></head><body><b></b></body></html>",
+        ).children[0];
+        expect(
+            CSSselect.selectAll(":scope:has(:is(:scope html b)) b", [html]),
+        ).toHaveLength(0);
+        expect(
+            CSSselect.selectAll(":scope:has(:is(:scope body b)) b", [html]),
+        ).toHaveLength(1);
+    });
+
+    it("should keep the :has() anchor when the user defines :scope", () => {
+        const dom = parseDocument('<div id="d"><p></p></div>');
+        function ids(selector: string, isScope: (element: Element) => boolean) {
+            return CSSselect.selectAll<AnyNode, Element>(selector, dom, {
+                pseudos: { scope: isScope },
+            }).map((element) => element.attribs["id"]);
+        }
+
+        expect(ids("div:has(> p)", () => false)).toStrictEqual(["d"]);
+        expect(
+            ids("div:has(> :scope)", (element) => element.name === "p"),
+        ).toStrictEqual(["d"]);
+    });
+
+    it("should anchor a parsed :has() argument that starts with a descendant combinator", () => {
+        const dom = parseDocument('<div id="d"><a></a></div>');
+        const selector = parse(":has(b)");
+        const [[, descendant, a]] = parse("b a");
+        // Parsing never starts a `:has()` argument with a descendant combinator.
+        Object.assign(selector[0][0], { data: [[descendant, a]] });
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(selector, dom).map(
+                (element) => element.attribs["id"],
+            ),
+        ).toStrictEqual(["d"]);
+    });
 });
