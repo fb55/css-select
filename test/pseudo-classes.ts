@@ -876,7 +876,7 @@ describe(":selected with disabled options", () => {
     it("should read `size` as a number, like HTML does", () => {
         const options =
             '<option id="d" disabled>D</option><option id="a">A</option>';
-        for (const size of ["0", "01", "", "x", "-2"]) {
+        for (const size of ["0", "01", "", "x", "-2", "\u{A0}2"]) {
             expect(
                 selected(`<select size="${size}">${options}</select>`),
             ).toStrictEqual(["a"]);
@@ -884,6 +884,17 @@ describe(":selected with disabled options", () => {
         expect(selected(`<select size="02">${options}</select>`)).toStrictEqual(
             ["d"],
         );
+    });
+
+    it("should only treat a `select` as `:list-box`", () => {
+        const document = parseDocument(
+            '<input size="2"><div size="2"></div><select size="2"></select>',
+        );
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(":list-box", document).map(
+                (element) => element.name,
+            ),
+        ).toStrictEqual(["select"]);
     });
 
     it("should keep an explicitly selected disabled option", () => {
