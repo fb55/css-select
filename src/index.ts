@@ -6,6 +6,7 @@ import type {
 } from "domhandler";
 import { isCDATA, isTag, isText } from "domhandler";
 import * as DomUtils from "domutils";
+
 import { compileToken } from "./compile.js";
 import { findAll, findOne, getNextSiblings } from "./helpers/querying.js";
 import type {
@@ -20,7 +21,7 @@ import type {
 /**
  * Read a node's browser `textContent`. Unlike `DomUtils.textContent`, this
  * skips the document the parse5 adapter keeps as a `<template>`'s content.
- * @param node Node to read.
+ * @param node - Node to read.
  */
 function readTextContent(node: DomHandlerNode): string {
     let text = "";
@@ -73,9 +74,9 @@ function convertOptionFormats<Node, ElementNode extends Node>(
  *
  * The returned function checks if each passed node is an element. Use
  * `_compileUnsafe` to skip this check.
- * @param selector Selector to compile.
- * @param options Compilation options.
- * @param context Optional context for the selector.
+ * @param selector - Selector to compile.
+ * @param options - Compilation options.
+ * @param context - Optional context for the selector.
  */
 export function compile<Node, ElementNode extends Node>(
     selector: string | Selector[][],
@@ -95,9 +96,9 @@ export function compile<Node, ElementNode extends Node>(
 }
 /**
  * Like `compile`, but does not add a check if elements are tags.
- * @param selector Selector used to match elements.
- * @param options Options that control this operation.
- * @param context Context nodes used to scope selector matching.
+ * @param selector - Selector used to match elements.
+ * @param options - Options that control this operation.
+ * @param context - Context nodes used to scope selector matching.
  */
 export function _compileUnsafe<Node, ElementNode extends Node>(
     selector: string | Selector[][],
@@ -148,9 +149,9 @@ function getSelectorFunction<Node, ElementNode extends Node, T>(
 
 /**
  * Normalize a query context and optionally include next siblings.
- * @param elements Elements to test against sibling-dependent selectors.
- * @param adapter Adapter implementation used for DOM operations.
- * @param shouldTestNextSiblings Whether sibling combinators should include following siblings.
+ * @param elements - Elements to test against sibling-dependent selectors.
+ * @param adapter - Adapter implementation used for DOM operations.
+ * @param shouldTestNextSiblings - Whether sibling combinators should include following siblings.
  */
 export function prepareContext<Node, ElementNode extends Node>(
     elements: Node | Node[],
@@ -253,9 +254,9 @@ function appendNextSiblings<Node, ElementNode extends Node>(
 /**
  * @template Node The generic Node type for the DOM adapter being used.
  * @template ElementNode The Node type for elements for the DOM adapter being used.
- * @param elems Elements to query. If it is an element, its children will be queried.
- * @param query can be either a CSS selector string or a compiled query function.
- * @param [options] options for querying the document.
+ * @param elems - Elements to query. If it is an element, its children will be queried.
+ * @param query - can be either a CSS selector string or a compiled query function.
+ * @param [options] - options for querying the document.
  * @see compile for supported selector queries.
  * @returns All matching elements.
  */
@@ -275,9 +276,9 @@ export const selectAll: <Node, ElementNode extends Node>(
 /**
  * @template Node The generic Node type for the DOM adapter being used.
  * @template ElementNode The Node type for elements for the DOM adapter being used.
- * @param elems Elements to query. If it is an element, its children will be queried.
- * @param query can be either a CSS selector string or a compiled query function.
- * @param [options] options for querying the document.
+ * @param elems - Elements to query. If it is an element, its children will be queried.
+ * @param query - can be either a CSS selector string or a compiled query function.
+ * @param [options] - options for querying the document.
  * @see compile for supported selector queries.
  * @returns the first match, or null if there was no match.
  */
@@ -298,13 +299,12 @@ export const selectOne: <Node, ElementNode extends Node>(
  * Tests whether or not an element is matched by query.
  * @template Node The generic Node type for the DOM adapter being used.
  * @template ElementNode The Node type for elements for the DOM adapter being used.
- * @param element The element to test if it matches the query.
- * @param query can be either a CSS selector string or a compiled query function.
- * @param [options] options for querying the document.
+ * @param element - The element to test if it matches the query.
+ * @param query - can be either a CSS selector string or a compiled query function.
+ * @param [options] - options for querying the document.
  * @see compile for supported selector queries.
  * @returns Whether the element matches the query.
  */
-// eslint-disable-next-line unicorn/consistent-boolean-name -- Preserve the existing exported function name.
 export function is<Node, ElementNode extends Node>(
     element: ElementNode,
     query: Query<ElementNode>,

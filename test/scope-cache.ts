@@ -1,6 +1,7 @@
 import { type AnyNode, type Element, isTag } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
+
 import * as CSSselect from "../src/index.js";
 import type { Adapter, CompiledQuery } from "../src/types.js";
 

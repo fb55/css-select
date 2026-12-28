@@ -1,4 +1,5 @@
 import type { PseudoSelector } from "css-what";
+
 import type { InternalOptions } from "../types.js";
 
 type Pseudo = <Node, ElementNode extends Node>(
@@ -116,10 +117,10 @@ export const pseudos: Record<string, Pseudo> = {
 
 /**
  * Validate pseudo selector argument arity.
- * @param isPseudoClassCondition Pseudo-function implementation to wrap.
- * @param name Name of the pseudo selector.
- * @param subselect Subselector passed to the pseudo-function.
- * @param argumentIndex Index of the argument parser to apply.
+ * @param isPseudoClassCondition - Pseudo-function implementation to wrap.
+ * @param name - Name of the pseudo selector.
+ * @param subselect - Subselector passed to the pseudo-function.
+ * @param argumentIndex - Index of the argument parser to apply.
  */
 export function verifyPseudoArguments<T extends unknown[]>(
     isPseudoClassCondition: (...parameters: T) => boolean,

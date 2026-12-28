@@ -1,5 +1,6 @@
 import * as boolbase from "boolbase";
 import { parse, type Selector, SelectorType } from "css-what";
+
 import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
@@ -168,7 +169,7 @@ export const subselects: Record<string, Subselect> = {
 
         // If `compiled` is `trueFunc`, we can skip this.
         if (anchor && compiled !== boolbase.trueFunc) {
-            // eslint-disable-next-line func-style -- A declaration loses the narrowing of `anchor`.
+            // oxlint-disable-next-line func-style -- A declaration loses the narrowing of `anchor`.
             const hasOneFrom = (element: ElementNode, elements: Node[]) => {
                 // A matcher may run this query again from inside it.
                 const previous = anchor[0];

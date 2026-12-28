@@ -2,6 +2,7 @@ import { parse } from "css-what";
 import { type AnyNode, Document, type Element, isTag } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
+
 import * as CSSselect from "../src/index.js";
 import type { Adapter } from "../src/types.js";
 
@@ -214,7 +215,7 @@ describe(":scope and the context", () => {
             );
             expect(compiled(wrapper)).toBe(false);
             context[0] = section;
-            expect(compiled(wrapper), selector).toBe(true);
+            expect(compiled(wrapper)).toBe(true);
         }
     });
 
