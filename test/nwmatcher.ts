@@ -9,6 +9,7 @@
 import type { Element, Node } from "domhandler";
 import * as DomUtils from "domutils";
 import { describe, expect, it } from "vitest";
+
 import * as CSSselect from "../src/index.js";
 import * as helper from "./tools/helper.js";
 

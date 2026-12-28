@@ -1,5 +1,6 @@
 import * as boolbase from "boolbase";
 import type { AttributeAction, AttributeSelector } from "css-what";
+
 import type { CompiledQuery, InternalOptions } from "./types.js";
 
 /**

@@ -1,6 +1,7 @@
 import type { AnyNode, Element } from "domhandler";
 import { parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
+
 import * as CSSselect from "../src/index.js";
 
 describe(":submit", () => {
