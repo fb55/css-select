@@ -1,14 +1,15 @@
 import { type AnyNode, type Element, isTag } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
+
 import * as CSSselect from "../src/index.js";
 import type { Adapter } from "../src/types.js";
 
 /**
  * Return the ids of elements with an `id` that match `selector`.
- * @param selector Selector to match.
- * @param root Root to search below.
- * @param options Options for the query.
+ * @param selector - Selector to match.
+ * @param root - Root to search below.
+ * @param options - Options for the query.
  */
 function ids(
     selector: string,

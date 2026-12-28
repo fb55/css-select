@@ -1,6 +1,7 @@
 import * as boolbase from "boolbase";
 import { parse } from "css-what";
 import getNCheck from "nth-check";
+
 import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
@@ -33,6 +34,7 @@ function isExtendedFilter(tag: string[], range: string[]): boolean {
 }
 
 /** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
+// oxlint-disable-next-line typescript/no-inferrable-types -- `isolatedDeclarations` needs the type.
 export const nthOfRegex: RegExp = /^(.+?\s)of\s+(.+)$/is;
 
 /** Unpaired surrogates, which match where a surrogate pair spans elements. */
@@ -224,7 +226,7 @@ export const filters: Record<string, Filter> = {
 
 /**
  * Dynamic state pseudos. These depend on optional Adapter methods.
- * @param name The name of the adapter method to call.
+ * @param name - The name of the adapter method to call.
  * @returns Pseudo for the `filters` object.
  */
 function dynamicStatePseudo(
