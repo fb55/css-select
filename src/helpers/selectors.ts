@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/prefer-includes-over-repeated-comparisons -- Keep selector quality comparisons allocation free. */
 import {
     AttributeAction,
     type AttributeSelector,
@@ -6,11 +5,12 @@ import {
     SelectorType,
     type Traversal,
 } from "css-what";
+
 import type { InternalSelector } from "../types.js";
 
 /**
  * Check whether a selector token performs traversal.
- * @param token Selector token(s) to compile.
+ * @param token - Selector token(s) to compile.
  */
 export function isTraversal(token: InternalSelector): token is Traversal {
     return token.type === "_flexibleDescendant" || isTraversalBase(token);
@@ -19,7 +19,7 @@ export function isTraversal(token: InternalSelector): token is Traversal {
 /**
  * Sort the parts of the passed selector, as there is potential for
  * optimization (some types of selectors are faster than others).
- * @param array Selector to sort
+ * @param array - Selector to sort
  */
 export function sortRules(array: InternalSelector[]): void {
     const ratings = array.map(getQuality);
@@ -154,7 +154,7 @@ const pseudoQualities = new Map<string, number>([
 /**
  * Determine the quality of the passed token. The higher the number, the
  * faster the token is to execute.
- * @param token Token to get the quality of.
+ * @param token - Token to get the quality of.
  * @returns The token's quality.
  */
 export function getQuality(token: InternalSelector): number {
@@ -209,7 +209,7 @@ export function getQuality(token: InternalSelector): number {
 
 /**
  * Check whether a token or nested token includes `:scope`.
- * @param t Selector token under inspection.
+ * @param t - Selector token under inspection.
  */
 export function hasScopePseudo(t: InternalSelector): boolean {
     return (

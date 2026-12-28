@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import * as CSSselect from "../src/index.js";
 
 describe("pseudo-class arguments", () => {

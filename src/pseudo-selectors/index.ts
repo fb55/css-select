@@ -14,6 +14,7 @@
  */
 
 import { type PseudoSelector, parse } from "css-what";
+
 import type { CompiledQuery, InternalOptions } from "../types.js";
 import { aliases } from "./aliases.js";
 import { filters } from "./filters.js";
@@ -22,10 +23,10 @@ import { subselects } from "./subselects.js";
 
 /**
  * Compile a pseudo selector into an executable query function.
- * @param next Matcher to run after this matcher succeeds.
- * @param selector Selector used to match elements.
- * @param options Options that control this operation.
- * @param context Context nodes used to scope selector matching.
+ * @param next - Matcher to run after this matcher succeeds.
+ * @param selector - Selector used to match elements.
+ * @param options - Options that control this operation.
+ * @param context - Context nodes used to scope selector matching.
  */
 export function compilePseudoSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
