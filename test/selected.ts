@@ -192,8 +192,7 @@ describe(":selected", () => {
         type Node = typeof select | number;
         const adapter: Adapter<Node, Node> = {
             isTag: (node): node is Node => typeof node !== "number" || node > 0,
-            // oxlint-disable-next-line no-empty-function -- No node has attributes.
-            getAttributeValue: () => {},
+            getAttributeValue: (): undefined => undefined,
             getChildren: (node) =>
                 node === select
                     ? [1]
@@ -224,8 +223,7 @@ describe(":selected", () => {
         // Node 0 is a select holding options 1 and 2.
         const adapter: Adapter<number, number> = {
             isTag: (node): node is number => node >= 0,
-            // oxlint-disable-next-line no-empty-function -- No node has attributes.
-            getAttributeValue: () => {},
+            getAttributeValue: (): undefined => undefined,
             getChildren: (node) => (node === 0 ? [1, 2] : []),
             getName: (node) => (node === 0 ? "select" : "option"),
             getParent: (node) => (node === 0 ? null : 0),
