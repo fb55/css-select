@@ -134,7 +134,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                         result ??= { matches: false };
                         result.matches = next(current);
                         // A `WeakMap` can't hold primitive nodes.
-                        if (typeof current === "object") {
+                        if (Object(current) === current) {
                             resultCache.set(current, result);
                         }
                         if (result.matches) {
