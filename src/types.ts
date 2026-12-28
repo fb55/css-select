@@ -191,8 +191,10 @@ export interface Options<Node, ElementNode extends Node> {
 /**
  * Normalized internal options with required adapter helpers.
  */
-export interface InternalOptions<Node, ElementNode extends Node>
-    extends Options<Node, ElementNode> {
+export interface InternalOptions<
+    Node,
+    ElementNode extends Node,
+> extends Options<Node, ElementNode> {
     adapter: Adapter<Node, ElementNode>;
     equals: (a: Node, b: Node) => boolean;
 }
@@ -209,4 +211,6 @@ export interface CompiledQuery<ElementNode> {
  * Query input accepted by the public API.
  */
 export type Query<ElementNode> =
-    string | CompiledQuery<ElementNode> | Selector[][];
+    | string
+    | CompiledQuery<ElementNode>
+    | Selector[][];
