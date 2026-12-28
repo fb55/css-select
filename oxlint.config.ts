@@ -199,8 +199,6 @@ export default defineConfig({
         ...off("no-labels"),
         // Some regexes match UTF-16 code units, including lone surrogates.
         ...off("require-unicode-regexp", "prefer-named-capture-group"),
-        // Attribute values are compared by UTF-16 code unit.
-        ...off("unicorn/prefer-code-point"),
         // Switches over selector types return in every case, as `noImplicitReturns` checks.
         ...off("typescript/consistent-return"),
         // Escaped strings keep the backslashes of the CSS they build or match.
@@ -326,6 +324,11 @@ export default defineConfig({
                 "src/pseudo-selectors/{index,filters,subselects}.ts",
             ],
             rules: off("import/no-cycle"),
+        },
+        {
+            // Attribute values are compared by UTF-16 code unit.
+            files: ["src/attributes.ts"],
+            rules: off("unicorn/prefer-code-point"),
         },
         {
             files: ["**/*.spec.ts", "test/**"],
