@@ -180,7 +180,7 @@ export const filters: Record<string, Filter> = {
         return (element) => context.includes(element) && next(element);
     },
 
-    lang(next, code, { adapter }) {
+    lang(next, code, { adapter, xmlMode = false }) {
         const ranges = code
             .split(",")
             .map((r) => r.trim())
@@ -196,9 +196,14 @@ export const filters: Record<string, Filter> = {
             let node: typeof element | null = element;
 
             while (node != null) {
-                const value =
-                    adapter.getAttributeValue(node, "xml:lang") ??
-                    adapter.getAttributeValue(node, "lang");
+                // In HTML documents, an attribute with the literal localname
+                // "xml:lang" has no effect on language processing; only the
+                // `lang` attribute in no namespace does.
+                // https://html.spec.whatwg.org/multipage/dom.html#the-lang-and-xml:lang-attributes
+                const value = xmlMode
+                    ? (adapter.getAttributeValue(node, "xml:lang") ??
+                      adapter.getAttributeValue(node, "lang"))
+                    : adapter.getAttributeValue(node, "lang");
 
                 if (value != null) {
                     if (!value) {

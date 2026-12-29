@@ -870,8 +870,41 @@ describe(":lang", () => {
             xmlMode: true,
         });
         expect(
-            CSSselect.selectAll<AnyNode, Element>(":lang(ja)", dom),
+            CSSselect.selectAll<AnyNode, Element>(":lang(ja)", dom, {
+                xmlMode: true,
+            }),
         ).toHaveLength(2);
+    });
+
+    it("should ignore xml:lang in HTML documents", () => {
+        // https://html.spec.whatwg.org/multipage/dom.html#the-lang-and-xml:lang-attributes
+        // An attribute with the literal localname "xml:lang" has no effect on
+        // language processing; only the `lang` attribute in no namespace does.
+        const dom = parseDocument(
+            '<html lang="en"><body><p id="a" xml:lang="ja">x</p></body></html>',
+        );
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(":lang(ja)", dom),
+        ).toHaveLength(0);
+        expect(
+            CSSselect.selectAll<AnyNode, Element>("p:lang(en)", dom).map(
+                (element) => element.attribs["id"],
+            ),
+        ).toStrictEqual(["a"]);
+    });
+
+    it("should ignore a bare xml:lang without a lang attribute in HTML documents", () => {
+        const dom = parseDocument(
+            '<div lang="fr"><p id="a" xml:lang="de">x</p></div>',
+        );
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(":lang(de)", dom),
+        ).toHaveLength(0);
+        expect(
+            CSSselect.selectAll<AnyNode, Element>("p:lang(fr)", dom).map(
+                (element) => element.attribs["id"],
+            ),
+        ).toStrictEqual(["a"]);
     });
 });
 
