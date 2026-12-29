@@ -136,7 +136,9 @@ the first match, or `null` if there was no match.
 
 All options are optional.
 
-- `xmlMode`: When enabled, tag names will be case-sensitive. Default: `false`.
+- `xmlMode`: When enabled, tag names will be case-sensitive, and `:lang()` reads
+  `xml:lang` on every element. Enable this for documents that were parsed as
+  XML. Default: `false`.
 - `rootFunc`: The last function in the stack, will be called with the last
   element that's looked at.
 - `adapter`: The adapter to use when interacting with the backing DOM structure.
@@ -233,6 +235,9 @@ _As defined by CSS 4 and / or jQuery._
       the root element.
     - [`:empty`](https://developer.mozilla.org/en-US/docs/Web/CSS/:empty):
       Selects elements that have no children.
+    - [`:lang`](https://developer.mozilla.org/en-US/docs/Web/CSS/:lang): Selects
+      elements by their language, from the closest `lang` attribute. `xml:lang`
+      counts on SVG/MathML elements, and on every element with `xmlMode`.
     - [`:first-child`](https://developer.mozilla.org/en-US/docs/Web/CSS/:first-child):
       Selects elements that are the first element child of their parent.
     - [`:last-child`](https://developer.mozilla.org/en-US/docs/Web/CSS/:last-child):
