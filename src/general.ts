@@ -178,17 +178,31 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
         }
         case "_flexibleDescendant": {
             // Include element itself, only used while querying an array
+            const { hasAnchor, pseudos } = options;
+            // `:scope` also matches the root element of a Document in the array,
+            // which isn't inside itself. An element in the array still counts.
+            const mustBeListed =
+                !hasAnchor &&
+                !!context?.length &&
+                !(pseudos && Object.hasOwn(pseudos, "scope"));
+
             return function isFlexibleDescendant(
                 element: ElementNode,
             ): boolean {
-                let current: ElementNode | null = element;
+                if (
+                    (!mustBeListed ||
+                        (adapter.equals
+                            ? context.some((node) => equals(node, element))
+                            : context.includes(element))) &&
+                    next(element)
+                ) {
+                    return true;
+                }
 
-                do {
-                    if (next(current)) {
-                        return true;
-                    }
-                    current = getElementParent(current, adapter);
-                } while (current);
+                let current: ElementNode | null = element;
+                while ((current = getElementParent(current, adapter))) {
+                    if (next(current)) return true;
+                }
 
                 return false;
             };

@@ -14,7 +14,41 @@ describe(":scope and the context", () => {
 
         // An array context lets `:scope div` match the context element itself.
         expect(CSSselect.compile(token, {}, [a])(a)).toBe(true);
+        expect(CSSselect.compile(token, {}, [dom, a])(a)).toBe(true);
         expect(CSSselect.compile(token, {}, a)(a)).toBe(false);
+    });
+
+    it.each([
+        [":scope html", []],
+        [":is(:scope html)", []],
+        [":nth-child(1 of :scope html)", []],
+        [":alias", []],
+        ["html:not(:scope html)", ["html"]],
+        [":is(:scope body)", ["body"]],
+    ])(
+        "should not match the root element of a Document as its own descendant (%s)",
+        (selector, expected) => {
+            const dom = parseDocument("<html><body></body></html>");
+            const page = parseDocument("<p></p>");
+            const contexts = [dom, [dom], [dom, page], [dom, page.children[0]]];
+
+            for (const context of contexts) {
+                expect(
+                    CSSselect.selectAll<AnyNode, Element>(selector, dom, {
+                        context,
+                        pseudos: { alias: ":scope html" },
+                    }).map((element) => element.name),
+                ).toStrictEqual(expected);
+            }
+        },
+    );
+
+    it("should match a custom `:scope` as its own descendant", () => {
+        const dom = parseDocument("<div></div>");
+        const options = { context: [dom], pseudos: { scope: "div" } };
+        for (const selector of [":scope div", ":is(:scope div)"]) {
+            expect(CSSselect.selectAll(selector, dom, options)).toHaveLength(1);
+        }
     });
 
     it("should follow a replaced element in a one-element context", () => {
