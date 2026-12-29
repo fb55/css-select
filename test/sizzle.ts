@@ -2,6 +2,7 @@ import type { AnyNode, ChildNode, Element, ParentNode } from "domhandler";
 import * as DomUtils from "domutils";
 import { parseDocument } from "htmlparser2";
 import { beforeEach, describe, expect, it } from "vitest";
+
 import * as CSSselect from "../src/index.js";
 import { parseDOM } from "./tools/helper.js";
 import {
@@ -15,7 +16,6 @@ let document = loadDocument();
 
 describe("Sizzle", () => {
     beforeEach(() => {
-        // eslint-disable-next-line unicorn/no-top-level-assignment-in-function -- Reset the shared fixture before each test.
         document = loadDocument();
     });
 
@@ -221,8 +221,9 @@ describe("Sizzle", () => {
     it("broken", () => {
         expect.assertions(26);
 
-        const broken = (selector: string) =>
+        function broken(selector: string) {
             expect(() => CSSselect.compile(selector)).toThrow(Error);
+        }
 
         broken("[");
         broken("(");
@@ -740,7 +741,6 @@ describe("Sizzle", () => {
         // Attribute Equals
         t("#qunit-fixture a[rel=bookmark]", ["simon1"]);
         // Attribute Equals
-        // eslint-disable-next-line unicorn/prefer-https -- Match the original HTTP fixture exactly.
         t("#qunit-fixture a[href='http://www.google.com/']", ["google"]);
         // Attribute Equals
         t("#qunit-fixture a[ rel = 'bookmark' ]", ["simon1"]);

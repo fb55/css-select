@@ -9,6 +9,7 @@
 import type { Element, Node } from "domhandler";
 import * as DomUtils from "domutils";
 import { describe, expect, it } from "vitest";
+
 import * as CSSselect from "../src/index.js";
 import * as helper from "./tools/helper.js";
 
@@ -24,8 +25,9 @@ function getById(id: string): Element {
 }
 
 // NWMatcher methods
-const select = (query: string, contextNode: Node[] | Node = document): Node[] =>
-    CSSselect.selectAll(query, contextNode);
+function select(query: string, contextNode: Node[] | Node = document): Node[] {
+    return CSSselect.selectAll(query, contextNode);
+}
 
 describe("NWMatcher", () => {
     // Test whether our helper above throws

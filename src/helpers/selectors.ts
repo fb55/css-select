@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/prefer-includes-over-repeated-comparisons -- Keep selector quality comparisons allocation free. */
 import {
     AttributeAction,
     type AttributeSelector,
@@ -6,11 +5,12 @@ import {
     SelectorType,
     type Traversal,
 } from "css-what";
+
 import type { InternalSelector } from "../types.js";
 
 /**
  * Check whether a selector token performs traversal.
- * @param token Selector token(s) to compile.
+ * @param token - Selector token(s) to compile.
  */
 export function isTraversal(token: InternalSelector): token is Traversal {
     return token.type === "_flexibleDescendant" || isTraversalBase(token);
@@ -19,11 +19,14 @@ export function isTraversal(token: InternalSelector): token is Traversal {
 /**
  * Sort the parts of the passed selector, as there is potential for
  * optimization (some types of selectors are faster than others).
- * @param array Selector to sort
+ * @param array - Selector to sort
  */
 export function sortRules(array: InternalSelector[]): void {
     const ratings = array.map(getQuality);
-    for (let index = 1; index < array.length; index++) {
+    // Insertion sort is quadratic; past eight moves per token, the built-in sort takes over.
+    let moves = 8 * array.length;
+
+    insertion: for (let index = 1; index < array.length; index++) {
         const procNew = ratings[index];
 
         if (procNew < 0) {
@@ -36,11 +39,40 @@ export function sortRules(array: InternalSelector[]): void {
             currentIndex > 0 && procNew < ratings[currentIndex - 1];
             currentIndex--
         ) {
+            if (--moves < 0) {
+                break insertion;
+            }
+
             const token = array[currentIndex];
             array[currentIndex] = array[currentIndex - 1];
             array[currentIndex - 1] = token;
             ratings[currentIndex] = ratings[currentIndex - 1];
             ratings[currentIndex - 1] = procNew;
+        }
+    }
+
+    if (moves < 0) {
+        /*
+         * No swap moves a token past a traversal or a token of equal quality,
+         * so a stable sort by compound, then quality, gives the same order.
+         */
+        let compound = 0;
+        const compounds: number[] = [];
+        const order: number[] = [];
+        for (let index = 0; index < array.length; index++) {
+            compounds.push(ratings[index] < 0 ? ++compound : compound);
+            order.push(index);
+        }
+        const tokens = [...array];
+
+        order.sort(
+            (a, b) => compounds[a] - compounds[b] || ratings[a] - ratings[b],
+        );
+
+        for (let index = 0; index < array.length; index++) {
+            if (order[index] !== index) {
+                array[index] = tokens[order[index]];
+            }
         }
     }
 }
@@ -57,9 +89,7 @@ function getAttributeQuality(token: AttributeSelector): number {
         case AttributeAction.Not: {
             return 7;
         }
-        case AttributeAction.Start: {
-            return 6;
-        }
+        case AttributeAction.Start:
         case AttributeAction.End: {
             return 6;
         }
@@ -76,9 +106,55 @@ function getAttributeQuality(token: AttributeSelector): number {
 }
 
 /**
+ * Qualities of pseudo-classes, from the time each takes per element on seven
+ * documents. Others, such as user-defined ones, can take any time and get 1.
+ */
+const pseudoQualities = new Map<string, number>([
+    // Faster than attribute tests on every document.
+    ["root", 25],
+    // Aliases about as fast as attribute tests.
+    ["button", 13],
+    ["checkbox", 13],
+    ["file", 13],
+    ["image", 13],
+    ["password", 13],
+    ["radio", 13],
+    ["read-only", 13],
+    ["reset", 13],
+    ["selected", 13],
+    ["submit", 13],
+    ["text", 13],
+    // `:scope` can search a context array: after attribute tests.
+    ["scope", 10],
+    ["first-child", 8],
+    ["any-link", 6],
+    ["checked", 6],
+    ["input", 6],
+    ["last-child", 6],
+    ["link", 6],
+    ["optional", 6],
+    ["required", 6],
+    ["disabled", 4],
+    ["empty", 4],
+    ["enabled", 4],
+    ["first-of-type", 4],
+    ["header", 4],
+    ["last-of-type", 4],
+    ["only-child", 4],
+    ["only-of-type", 4],
+    ["parent", 4],
+    ["read-write", 4],
+    ["lang", 2],
+    ["nth-child", 2],
+    ["nth-last-child", 2],
+    ["nth-last-of-type", 2],
+    ["nth-of-type", 2],
+]);
+
+/**
  * Determine the quality of the passed token. The higher the number, the
  * faster the token is to execute.
- * @param token Token to get the quality of.
+ * @param token - Token to get the quality of.
  * @returns The token's quality.
  */
 export function getQuality(token: InternalSelector): number {
@@ -90,32 +166,40 @@ export function getQuality(token: InternalSelector): number {
             return 30;
         }
         case SelectorType.Attribute: {
-            return Math.floor(
-                getAttributeQuality(token) /
-                    // `ignoreCase` adds some overhead, half the result if applicable.
-                    (token.ignoreCase ? 2 : 1),
+            // Operators take about the same time; all run before most pseudo-classes.
+            return (
+                10 +
+                Math.floor(
+                    getAttributeQuality(token) /
+                        // Halve for `i`; `quirks` (`#id`, `.class`) ignores case only in quirks mode.
+                        (token.ignoreCase === true ? 2 : 1),
+                )
             );
         }
         case SelectorType.Pseudo: {
-            return token.data
-                ? token.name === "has" ||
-                  token.name === "contains" ||
-                  token.name === "icontains"
-                    ? // Expensive in any case — run as late as possible.
-                      0
-                    : Array.isArray(token.data)
-                      ? // Eg. `:is`, `:not`
-                        Math.max(
-                            // If we have traversals, try to avoid executing this selector
-                            0,
-                            Math.min(
-                                ...token.data.map((d) =>
-                                    Math.min(...d.map(getQuality)),
-                                ),
-                            ),
-                        )
-                      : 2
-                : 3;
+            if (
+                token.data &&
+                (token.name === "has" ||
+                    token.name === "contains" ||
+                    token.name === "icontains")
+            ) {
+                // Expensive in any case — run as late as possible.
+                return 0;
+            }
+            return Array.isArray(token.data)
+                ? // Eg. `:is`, `:not`
+                  Math.max(
+                      // If we have traversals, try to avoid executing this selector
+                      0,
+                      Math.min(
+                          // A negation matches most elements: run it after the selective tests.
+                          token.name === "not" ? 4 : Number.MAX_VALUE,
+                          ...token.data.map((d) =>
+                              Math.min(...d.map(getQuality)),
+                          ),
+                      ),
+                  )
+                : (pseudoQualities.get(token.name) ?? 1);
         }
         default: {
             return -1;
@@ -125,7 +209,7 @@ export function getQuality(token: InternalSelector): number {
 
 /**
  * Check whether a token or nested token includes `:scope`.
- * @param t Selector token under inspection.
+ * @param t - Selector token under inspection.
  */
 export function hasScopePseudo(t: InternalSelector): boolean {
     return (

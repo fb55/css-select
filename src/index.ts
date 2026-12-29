@@ -4,8 +4,9 @@ import type {
     Element as DomHandlerElement,
     AnyNode as DomHandlerNode,
 } from "domhandler";
-import { isTag } from "domhandler";
+import { isCDATA, isTag, isText } from "domhandler";
 import * as DomUtils from "domutils";
+
 import { compileToken } from "./compile.js";
 import { findAll, findOne, getNextSiblings } from "./helpers/querying.js";
 import type {
@@ -17,9 +18,38 @@ import type {
     Query,
 } from "./types.js";
 
-const isEqualDefault = <Node>(a: Node, b: Node) => a === b;
+/**
+ * Read a node's browser `textContent`. Unlike `DomUtils.textContent`, this
+ * skips the document the parse5 adapter keeps as a `<template>`'s content.
+ * @param node - Node to read.
+ */
+function readTextContent(node: DomHandlerNode): string {
+    let text = "";
+    const stack: (DomHandlerNode | undefined)[] = [node];
+
+    while (stack.length > 0) {
+        const current = stack.pop();
+
+        if (current === undefined) {
+            continue;
+        }
+        if (isText(current)) {
+            text += current.data;
+        } else if (isTag(current) || isCDATA(current)) {
+            // Reversed, so the first child is read first.
+            for (let index = current.children.length - 1; index >= 0; index--) {
+                stack.push(current.children[index]);
+            }
+        }
+    }
+    return text;
+}
+
+function isEqualDefault<Node>(a: Node, b: Node) {
+    return a === b;
+}
 const defaultOptions: InternalOptions<DomHandlerNode, DomHandlerElement> = {
-    adapter: { ...DomUtils, isTag },
+    adapter: { ...DomUtils, isTag, getText: readTextContent },
     equals: isEqualDefault,
 };
 
@@ -44,9 +74,9 @@ function convertOptionFormats<Node, ElementNode extends Node>(
  *
  * The returned function checks if each passed node is an element. Use
  * `_compileUnsafe` to skip this check.
- * @param selector Selector to compile.
- * @param options Compilation options.
- * @param context Optional context for the selector.
+ * @param selector - Selector to compile.
+ * @param options - Compilation options.
+ * @param context - Optional context for the selector.
  */
 export function compile<Node, ElementNode extends Node>(
     selector: string | Selector[][],
@@ -56,16 +86,19 @@ export function compile<Node, ElementNode extends Node>(
     const convertedOptions = convertOptionFormats(options);
     const next = _compileUnsafe(selector, convertedOptions, context);
 
-    return next === boolbase.falseFunc
-        ? boolbase.falseFunc
-        : (element: Node) =>
-              convertedOptions.adapter.isTag(element) && next(element);
+    if (next === boolbase.falseFunc) return boolbase.falseFunc;
+
+    function isMatch(element: Node): boolean {
+        return convertedOptions.adapter.isTag(element) && next(element);
+    }
+    if (next.shouldTestNextSiblings) isMatch.shouldTestNextSiblings = true;
+    return isMatch;
 }
 /**
  * Like `compile`, but does not add a check if elements are tags.
- * @param selector Selector used to match elements.
- * @param options Options that control this operation.
- * @param context Context nodes used to scope selector matching.
+ * @param selector - Selector used to match elements.
+ * @param options - Options that control this operation.
+ * @param context - Context nodes used to scope selector matching.
  */
 export function _compileUnsafe<Node, ElementNode extends Node>(
     selector: string | Selector[][],
@@ -76,6 +109,9 @@ export function _compileUnsafe<Node, ElementNode extends Node>(
         typeof selector === "string" ? parse(selector) : selector,
         convertOptionFormats(options),
         context,
+        false,
+        // A top-level query expands next siblings (see `prepareContext`).
+        true,
     );
 }
 
@@ -112,9 +148,9 @@ function getSelectorFunction<Node, ElementNode extends Node, T>(
 
 /**
  * Normalize a query context and optionally include next siblings.
- * @param elements Elements to test against sibling-dependent selectors.
- * @param adapter Adapter implementation used for DOM operations.
- * @param shouldTestNextSiblings Whether sibling combinators should include following siblings.
+ * @param elements - Elements to test against sibling-dependent selectors.
+ * @param adapter - Adapter implementation used for DOM operations.
+ * @param shouldTestNextSiblings - Whether sibling combinators should include following siblings.
  */
 export function prepareContext<Node, ElementNode extends Node>(
     elements: Node | Node[],
@@ -124,8 +160,16 @@ export function prepareContext<Node, ElementNode extends Node>(
     /*
      * Add siblings if the query requires them.
      * See https://github.com/fb55/css-select/pull/43#issuecomment-225414692
+     * A non-element root, such as a document, is skipped by the search, so
+     * its children are searched, followed by its next siblings.
      */
     if (shouldTestNextSiblings) {
+        if (!(Array.isArray(elements) || adapter.isTag(elements))) {
+            return [
+                ...adapter.getChildren(elements),
+                ...getNextSiblings(elements, adapter),
+            ];
+        }
         elements = appendNextSiblings(elements, adapter);
     }
 
@@ -142,9 +186,66 @@ function appendNextSiblings<Node, ElementNode extends Node>(
     const elements = Array.isArray(element) ? [...element] : [element];
     const elementsLength = elements.length;
 
+    /*
+     * One node's next siblings cannot repeat, and the pass below needs a
+     * `removeSubsets` that keeps the first of duplicates, as domutils' does.
+     */
+    if (
+        elementsLength === 1 ||
+        (adapter.removeSubsets as unknown) !== DomUtils.removeSubsets
+    ) {
+        for (let index = 0; index < elementsLength; index++) {
+            const nextSiblings = getNextSiblings(elements[index], adapter);
+            // A spread would pass every sibling as an argument and overflow the stack.
+            for (const sibling of nextSiblings) {
+                elements.push(sibling);
+            }
+        }
+        return elements;
+    }
+
+    // Nodes of the context whose next siblings are not added yet.
+    const pending = new Set(elements);
+    // For each sibling array, the lowest index whose next siblings are added.
+    const addedFrom = new Map<Node[], number>();
+
     for (let index = 0; index < elementsLength; index++) {
-        const nextSiblings = getNextSiblings(elements[index], adapter);
-        elements.push(...nextSiblings);
+        const node = elements[index];
+        if (!pending.delete(node)) {
+            continue;
+        }
+
+        const siblings = adapter.getSiblings(node);
+        // Nodes from this index on are no longer pending.
+        const end = addedFrom.get(siblings) ?? siblings.length;
+        // No node of the list is pending; a fromIndex of -1 would search it all.
+        if (end === 0) {
+            continue;
+        }
+        const nodeIndex = siblings.lastIndexOf(node, end - 1);
+        // Adapters may list only element siblings, without this node.
+        if (nodeIndex === -1) {
+            continue;
+        }
+        addedFrom.set(siblings, nodeIndex);
+
+        for (
+            let siblingIndex = nodeIndex + 1;
+            siblingIndex < end;
+            siblingIndex++
+        ) {
+            const sibling = siblings[siblingIndex];
+            // Skip holes in an adapter's sibling list, as `getNextSiblings` does.
+            if (
+                sibling !== undefined ||
+                Object.hasOwn(siblings, siblingIndex)
+            ) {
+                pending.delete(sibling);
+                if (adapter.isTag(sibling)) {
+                    elements.push(sibling);
+                }
+            }
+        }
     }
     return elements;
 }
@@ -152,9 +253,9 @@ function appendNextSiblings<Node, ElementNode extends Node>(
 /**
  * @template Node The generic Node type for the DOM adapter being used.
  * @template ElementNode The Node type for elements for the DOM adapter being used.
- * @param elems Elements to query. If it is an element, its children will be queried.
- * @param query can be either a CSS selector string or a compiled query function.
- * @param [options] options for querying the document.
+ * @param elems - Elements to query. If it is an element, its children will be queried.
+ * @param query - can be either a CSS selector string or a compiled query function.
+ * @param [options] - options for querying the document.
  * @see compile for supported selector queries.
  * @returns All matching elements.
  */
@@ -165,20 +266,18 @@ export const selectAll: <Node, ElementNode extends Node>(
 ) => ElementNode[] = getSelectorFunction(
     <Node, ElementNode extends Node>(
         query: Predicate<ElementNode>,
-        elements: Node[] | null,
+        elements: Node[],
         options: InternalOptions<Node, ElementNode>,
     ): ElementNode[] =>
-        query === boolbase.falseFunc || !elements || elements.length === 0
-            ? []
-            : findAll(query, elements, options),
+        query === boolbase.falseFunc ? [] : findAll(query, elements, options),
 );
 
 /**
  * @template Node The generic Node type for the DOM adapter being used.
  * @template ElementNode The Node type for elements for the DOM adapter being used.
- * @param elems Elements to query. If it is an element, its children will be queried.
- * @param query can be either a CSS selector string or a compiled query function.
- * @param [options] options for querying the document.
+ * @param elems - Elements to query. If it is an element, its children will be queried.
+ * @param query - can be either a CSS selector string or a compiled query function.
+ * @param [options] - options for querying the document.
  * @see compile for supported selector queries.
  * @returns the first match, or null if there was no match.
  */
@@ -189,25 +288,22 @@ export const selectOne: <Node, ElementNode extends Node>(
 ) => ElementNode | null = getSelectorFunction(
     <Node, ElementNode extends Node>(
         query: Predicate<ElementNode>,
-        elements: Node[] | null,
+        elements: Node[],
         options: InternalOptions<Node, ElementNode>,
     ): ElementNode | null =>
-        query === boolbase.falseFunc || !elements || elements.length === 0
-            ? null
-            : findOne(query, elements, options),
+        query === boolbase.falseFunc ? null : findOne(query, elements, options),
 );
 
 /**
  * Tests whether or not an element is matched by query.
  * @template Node The generic Node type for the DOM adapter being used.
  * @template ElementNode The Node type for elements for the DOM adapter being used.
- * @param element The element to test if it matches the query.
- * @param query can be either a CSS selector string or a compiled query function.
- * @param [options] options for querying the document.
+ * @param element - The element to test if it matches the query.
+ * @param query - can be either a CSS selector string or a compiled query function.
+ * @param [options] - options for querying the document.
  * @see compile for supported selector queries.
  * @returns Whether the element matches the query.
  */
-// eslint-disable-next-line unicorn/consistent-boolean-name -- Preserve the existing exported function name.
 export function is<Node, ElementNode extends Node>(
     element: ElementNode,
     query: Query<ElementNode>,

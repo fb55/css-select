@@ -1,10 +1,14 @@
 import * as boolbase from "boolbase";
-import type { Selector } from "css-what";
+import { parse, type Selector, SelectorType } from "css-what";
+
+import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { findOne, getNextSiblings } from "../helpers/querying.js";
 import { hasScopePseudo, isTraversal } from "../helpers/selectors.js";
-import type { CompiledQuery, CompileToken, InternalOptions } from "../types.js";
+import type { CompiledQuery, InternalOptions } from "../types.js";
+import { aliases } from "./aliases.js";
+import { nthOfRegex } from "./filters.js";
 
 /** Used as a placeholder for :has. Will be replaced with the actual element. */
 export const PLACEHOLDER_ELEMENT = {};
@@ -14,7 +18,6 @@ type Subselect = <Node, ElementNode extends Node>(
     subselect: Selector[][],
     options: InternalOptions<Node, ElementNode>,
     context: Node[] | undefined,
-    compileToken: CompileToken<Node, ElementNode>,
 ) => CompiledQuery<ElementNode>;
 
 /**
@@ -22,18 +25,71 @@ type Subselect = <Node, ElementNode extends Node>(
  * If not, we can cache the result of the selector.
  *
  * We can't cache selectors that start with a traversal (e.g. `>`, `+`, `~`),
- * or include a `:scope`.
+ * or include a `:scope`. With `relativeSubselectors`, nested selectors are
+ * relative to the element as well, so one with a traversal anywhere also
+ * relies on it.
  * @param selector - The selector to check.
+ * @param options - Options of the selector, used for its aliases.
+ * @param isNested - Whether the selector is nested in the `:has()` argument.
  * @returns Whether the selector has any properties that rely on the current element.
  */
-function isContextDependent(selector: Selector[][]) {
+function isContextDependent<Node, ElementNode extends Node>(
+    selector: Selector[][],
+    options: InternalOptions<Node, ElementNode>,
+    isNested = false,
+): boolean {
     return selector.some(
         (sel) =>
-            sel.length > 0 && (isTraversal(sel[0]) || sel.some(hasScopePseudo)),
+            sel.length > 0 &&
+            ((isNested ? sel.some(isTraversal) : isTraversal(sel[0])) ||
+                sel.some(
+                    (t) =>
+                        hasScopePseudo(t) ||
+                        (!!options.relativeSubselectors &&
+                            isContextDependent(
+                                getNestedSelector(t, options),
+                                options,
+                                true,
+                            )),
+                )),
     );
 }
 
-const is: Subselect = (next, token, options, context, compileToken) => {
+/**
+ * Get the selector a token compiles with the element as context: the argument
+ * of `:is()` and similar, an alias, or the `of S` part of `:nth-child()`.
+ * @param token - The token to check.
+ * @param options - Options of the selector, used for its aliases.
+ * @param options.pseudos - User-defined pseudo-classes, which may be aliases.
+ * @returns The nested selector, or an empty list.
+ */
+function getNestedSelector<Node, ElementNode extends Node>(
+    token: Selector,
+    { pseudos }: InternalOptions<Node, ElementNode>,
+): Selector[][] {
+    if (token.type !== SelectorType.Pseudo) return [];
+    if (Array.isArray(token.data)) {
+        // A nested `:has()` has its own anchor.
+        return token.name === "has" ? [] : token.data;
+    }
+    const userPseudo =
+        pseudos && Object.hasOwn(pseudos, token.name)
+            ? pseudos[token.name]
+            : undefined;
+    if (typeof userPseudo === "function") return [];
+    if (token.data == null) {
+        const alias =
+            typeof userPseudo === "string" ? userPseudo : aliases[token.name];
+        return typeof alias === "string" ? parse(alias) : [];
+    }
+    const ofMatch =
+        userPseudo === undefined &&
+        (token.name === "nth-child" || token.name === "nth-last-child") &&
+        token.data.match(nthOfRegex);
+    return ofMatch ? parse(ofMatch[2].trim()) : [];
+}
+
+const is: Subselect = (next, token, options, context) => {
     const compiledToken = compileToken(token, copyOptions(options), context);
 
     return compiledToken === boolbase.trueFunc
@@ -43,11 +99,6 @@ const is: Subselect = (next, token, options, context, compileToken) => {
           : (element) => compiledToken(element) && next(element);
 };
 
-/*
- * :not, :has, :is, :matches and :where have to compile selectors
- * doing this in src/pseudos.ts would lead to circular dependencies,
- * so we add them here
- */
 /** Pseudo selectors that compile nested selectors. */
 export const subselects: Record<string, Subselect> = {
     is,
@@ -56,7 +107,7 @@ export const subselects: Record<string, Subselect> = {
      */
     matches: is,
     where: is,
-    not(next, token, options, context, compileToken) {
+    not(next, token, options, context) {
         const compiledToken = compileToken(
             token,
             copyOptions(options),
@@ -73,21 +124,22 @@ export const subselects: Record<string, Subselect> = {
         next: CompiledQuery<ElementNode>,
         subselect: Selector[][],
         options: InternalOptions<Node, ElementNode>,
-        _context: Node[] | undefined,
-        compileToken: CompileToken<Node, ElementNode>,
     ): CompiledQuery<ElementNode> {
         const { adapter } = options;
 
         const copiedOptions = copyOptions(options);
         copiedOptions.relativeSelector = true;
 
-        const context = subselect.some((s) => s.some(isTraversal))
-            ? // Used as a placeholder. Will be replaced with the actual element.
-              [PLACEHOLDER_ELEMENT as unknown as ElementNode]
-            : undefined;
-        const shouldSkipCache = isContextDependent(subselect);
+        // With `relativeSubselectors`, nested selectors are relative to the element too.
+        const context =
+            options.relativeSubselectors ||
+            subselect.some((s) => s.some(isTraversal))
+                ? // Used as a placeholder. Will be replaced with the actual element.
+                  [PLACEHOLDER_ELEMENT as unknown as ElementNode]
+                : undefined;
+        const shouldSkipCache = isContextDependent(subselect, options);
 
-        const compiled = compileToken(subselect, copiedOptions, context);
+        const compiled = compileToken(subselect, copiedOptions, context, true);
 
         if (compiled === boolbase.falseFunc) {
             return boolbase.falseFunc;
@@ -95,43 +147,46 @@ export const subselects: Record<string, Subselect> = {
 
         // If `compiled` is `trueFunc`, we can skip this.
         if (context && compiled !== boolbase.trueFunc) {
+            // oxlint-disable-next-line func-style -- A declaration loses the narrowing of `context`.
+            const hasOneFrom = (element: ElementNode, elements: Node[]) => {
+                context[0] = element;
+                try {
+                    return findOne(compiled, elements, options) !== null;
+                } finally {
+                    // Don't keep the last checked element's document alive.
+                    context[0] = PLACEHOLDER_ELEMENT as unknown as ElementNode;
+                }
+            };
+
             return shouldSkipCache
                 ? (element) => {
                       if (!next(element)) {
                           return false;
                       }
 
-                      context[0] = element;
                       const childs = adapter.getChildren(element);
 
-                      return (
-                          findOne(
-                              compiled,
-                              compiled.shouldTestNextSiblings
-                                  ? [
-                                        ...childs,
-                                        ...getNextSiblings(element, adapter),
-                                    ]
-                                  : childs,
-                              options,
-                          ) !== null
+                      return hasOneFrom(
+                          element,
+                          compiled.shouldTestNextSiblings
+                              ? [
+                                    ...childs,
+                                    ...getNextSiblings(element, adapter),
+                                ]
+                              : childs,
                       );
                   }
-                : cacheParentResults(next, options, (element) => {
-                      context[0] = element;
-
-                      return (
-                          findOne(
-                              compiled,
-                              adapter.getChildren(element),
-                              options,
-                          ) !== null
-                      );
-                  });
+                : cacheParentResults(next, options, (element) =>
+                      hasOneFrom(element, adapter.getChildren(element)),
+                  );
         }
 
-        const hasOne = (element: ElementNode) =>
-            findOne(compiled, adapter.getChildren(element), options) !== null;
+        function hasOne(element: ElementNode) {
+            return (
+                findOne(compiled, adapter.getChildren(element), options) !==
+                null
+            );
+        }
 
         return shouldSkipCache
             ? (element) => next(element) && hasOne(element)

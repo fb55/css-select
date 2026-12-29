@@ -1,10 +1,12 @@
 import * as boolbase from "boolbase";
 import { parse } from "css-what";
 import getNCheck from "nth-check";
+
+import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { getElementParent } from "../helpers/querying.js";
-import type { CompiledQuery, CompileToken, InternalOptions } from "../types.js";
+import type { CompiledQuery, InternalOptions } from "../types.js";
 
 /**
  * RFC 4647 extended filtering with pre-split subtags.
@@ -32,7 +34,13 @@ function isExtendedFilter(tag: string[], range: string[]): boolean {
 }
 
 /** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
-const nthOfRegex = /^(.+?\s)of\s+(.+)$/is;
+// oxlint-disable-next-line typescript/no-inferrable-types -- `isolatedDeclarations` needs the type.
+export const nthOfRegex: RegExp = /^(.+?\s)of\s+(.+)$/is;
+
+/** Unpaired surrogates, which match where a surrogate pair spans elements. */
+const contextualLowercaseRegex = /[\uD800-\uDFFF]/u;
+/** Surrogates, of which a descendant can read one without its pair. */
+const contextualTextRegex = /[\uD800-\uDFFF]/;
 
 /** A pre-compiled pseudo filter. */
 export type Filter = <Node, ElementNode extends Node>(
@@ -40,35 +48,31 @@ export type Filter = <Node, ElementNode extends Node>(
     text: string,
     options: InternalOptions<Node, ElementNode>,
     context?: Node[],
-    compileToken?: CompileToken<Node, ElementNode>,
 ) => CompiledQuery<ElementNode>;
 
 function compileNth(
     shouldCountFromEnd: boolean,
     shouldCountSameType: boolean,
 ): Filter {
-    return function nth(next, rule, options, context, compileToken) {
+    return function nth(next, rule, options, context) {
         const { adapter, equals } = options;
         const ofMatch = shouldCountSameType ? null : rule.match(nthOfRegex);
-        const nthCheck = getNCheck(ofMatch ? ofMatch[1].trim() : rule);
+        const nthCheck = getNCheck(ofMatch ? ofMatch[1] : rule);
 
         if (nthCheck === boolbase.falseFunc) return boolbase.falseFunc;
 
-        const ofSelector =
-            ofMatch && compileToken
-                ? compileToken(
-                      parse(ofMatch[2].trim()),
-                      copyOptions(options),
-                      context,
-                  )
-                : undefined;
+        const ofSelector = ofMatch
+            ? compileToken(
+                  parse(ofMatch[2].trim()),
+                  copyOptions(options),
+                  context,
+              )
+            : undefined;
 
         if (ofSelector === boolbase.falseFunc) return boolbase.falseFunc;
 
-        if (nthCheck === boolbase.trueFunc && !ofSelector) {
-            return (element) =>
-                getElementParent(element, adapter) !== null && next(element);
-        }
+        // Every index matches, including for elements without a parent.
+        if (nthCheck === boolbase.trueFunc && !ofSelector) return next;
 
         type ElementNode = Parameters<typeof next>[0];
 
@@ -121,12 +125,26 @@ export const filters: Record<string, Filter> = {
         );
     },
     icontains(next, text, options) {
-        const itext = text.toLowerCase();
+        // Fold ς to σ, as case folding does: Σ lowercases to either by context.
+        const itext = text.toLowerCase().replaceAll("ς", "σ");
+        const shouldFoldSigma = itext.includes("σ");
         const { getText } = options.adapter;
+        const isContextual = contextualLowercaseRegex.test(itext);
 
-        return cacheParentResults(next, options, (element) =>
-            getText(element).toLowerCase().includes(itext),
-        );
+        return cacheParentResults(next, options, (element) => {
+            let lowercase = getText(element).toLowerCase();
+
+            if (shouldFoldSigma) {
+                lowercase = lowercase.replaceAll("ς", "σ");
+            }
+            // Descendants can match where `lowercase` has contextual characters.
+            return (
+                lowercase.includes(itext) ||
+                (isContextual && contextualTextRegex.test(lowercase)
+                    ? undefined
+                    : false)
+            );
+        });
     },
 
     // Location specific methods
@@ -194,11 +212,7 @@ export const filters: Record<string, Filter> = {
                     );
                 }
 
-                const parent = adapter.getParent(node);
-                node =
-                    parent != null && adapter.isTag(parent)
-                        ? (parent as typeof element)
-                        : null;
+                node = getElementParent(node, adapter);
             }
 
             return ranges.some((r) => r[0] === "") && next(element);
@@ -212,7 +226,7 @@ export const filters: Record<string, Filter> = {
 
 /**
  * Dynamic state pseudos. These depend on optional Adapter methods.
- * @param name The name of the adapter method to call.
+ * @param name - The name of the adapter method to call.
  * @returns Pseudo for the `filters` object.
  */
 function dynamicStatePseudo(
