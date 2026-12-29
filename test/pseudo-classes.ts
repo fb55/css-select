@@ -878,8 +878,6 @@ describe(":lang", () => {
 
     it("should ignore xml:lang in HTML documents", () => {
         // https://html.spec.whatwg.org/multipage/dom.html#the-lang-and-xml:lang-attributes
-        // An attribute with the literal localname "xml:lang" has no effect on
-        // language processing; only the `lang` attribute in no namespace does.
         const dom = parseDocument(
             '<html lang="en"><body><p id="a" xml:lang="ja">x</p></body></html>',
         );
@@ -893,18 +891,98 @@ describe(":lang", () => {
         ).toStrictEqual(["a"]);
     });
 
-    it("should ignore a bare xml:lang without a lang attribute in HTML documents", () => {
+    // What Chromium and Firefox match.
+    it.each([
+        // [markup, language of `#t` within `<html lang="en">`]
+        ['<p id="t" xml:lang="fr">', "en"],
+        ['<p id="t" lang="de" xml:lang="fr">', "de"],
+        ['<p id="t" lang="" xml:lang="fr">', undefined],
+        ['<svg id="t" xml:lang="fr">', "fr"],
+        ['<svg xml:lang="fr"><text id="t">', "fr"],
+        ['<svg><g><text id="t" xml:lang="fr">', "fr"],
+        ['<math xml:lang="fr"><mi id="t">', "fr"],
+        ['<svg id="t" lang="de" xml:lang="fr">', "fr"],
+        ['<svg id="t" lang="de" xml:lang="">', undefined],
+        ['<svg><desc id="t" xml:lang="fr">', "fr"],
+        ['<svg xml:lang="fr"><desc><p id="t" xml:lang="de">', "fr"],
+        ['<svg xml:lang="fr"><title><b id="t" xml:lang="de">', "fr"],
+        ['<svg xml:lang="fr"><foreignObject><p id="t" xml:lang="de">', "fr"],
+        ['<svg><desc><p><svg id="t" xml:lang="fr">', "fr"],
+        ['<math xml:lang="fr"><mi><b id="t" xml:lang="de">', "fr"],
+        ['<math xml:lang="fr"><mtext><p id="t" xml:lang="de">', "fr"],
+        ['<math><annotation-xml><ci id="t" xml:lang="fr">', "fr"],
+        [
+            '<math xml:lang="fr"><annotation-xml encoding="text/html"><p id="t" xml:lang="de">',
+            "fr",
+        ],
+        [
+            '<math xml:lang="fr"><annotation-xml encoding="Application/XHTML+XML"><p id="t" xml:lang="de">',
+            "fr",
+        ],
+    ])("should find the language of %s as browsers do", (markup, expected) => {
+        // Like parse5, `lowerCaseTags: false` keeps the case of `foreignObject`.
+        for (const lowerCaseTags of [true, false]) {
+            const dom = parseDocument(`<html lang="en"><body>${markup}`, {
+                lowerCaseTags,
+            });
+            const languages = ["en", "de", "fr"].filter(
+                (language) =>
+                    CSSselect.selectOne(`#t:lang(${language})`, dom) !== null,
+            );
+            expect(languages).toStrictEqual(expected ? [expected] : []);
+        }
+    });
+
+    it("should prefer xml:lang with `xmlMode`", () => {
+        const dom = parseDocument('<a lang="de" xml:lang="fr"/>', {
+            xmlMode: true,
+        });
+        const options = { xmlMode: true };
+        expect(CSSselect.selectAll(":lang(fr)", dom, options)).toHaveLength(1);
+        expect(CSSselect.selectAll(":lang(de)", dom, options)).toHaveLength(0);
+    });
+
+    it("should check only once if an element is SVG/MathML", () => {
         const dom = parseDocument(
-            '<div lang="fr"><p id="a" xml:lang="de">x</p></div>',
+            '<a xml:lang="de"><b xml:lang="de"><i xml:lang="de"></i><u xml:lang="de"></u></b></a>',
         );
-        expect(
-            CSSselect.selectAll<AnyNode, Element>(":lang(de)", dom),
-        ).toHaveLength(0);
-        expect(
-            CSSselect.selectAll<AnyNode, Element>("p:lang(fr)", dom).map(
-                (element) => element.attribs["id"],
-            ),
-        ).toStrictEqual(["a"]);
+        const elements = DomUtils.getElementsByTagName("*", dom);
+        let calls = 0;
+        const adapter: Adapter<AnyNode, Element> = {
+            ...DomUtils,
+            isTag,
+            getName(element) {
+                calls++;
+                return element.name;
+            },
+        };
+
+        expect(CSSselect.selectAll(":lang(de)", dom, { adapter })).toHaveLength(
+            0,
+        );
+        // Read by the search, for the element itself and for its children.
+        expect(calls).toBeLessThanOrEqual(3 * elements.length);
+
+        calls = 0;
+        const uncached = CSSselect.compile(":lang(de)", {
+            adapter,
+            cacheResults: false,
+        });
+        expect(uncached(elements[2])).toBe(false);
+        // The element and its two ancestors, without the search.
+        expect(calls).toBeLessThanOrEqual(2 * 3);
+    });
+
+    it("should follow a moved element with `cacheResults: false`", () => {
+        const dom = parseDocument('<svg><a xml:lang="fr"></a></svg><p></p>');
+        const [svg, p] = dom.children as Element[];
+        const [element] = svg.children as Element[];
+        const isFrench = CSSselect.compile<AnyNode, Element>(":lang(fr)", {
+            cacheResults: false,
+        });
+        expect(isFrench(element)).toBe(true);
+        DomUtils.appendChild(p, element);
+        expect(isFrench(element)).toBe(false);
     });
 });
 

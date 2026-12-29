@@ -6,7 +6,7 @@ import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { getElementParent } from "../helpers/querying.js";
-import type { CompiledQuery, InternalOptions } from "../types.js";
+import type { Adapter, CompiledQuery, InternalOptions } from "../types.js";
 
 /**
  * RFC 4647 extended filtering with pre-split subtags.
@@ -31,6 +31,63 @@ function isExtendedFilter(tag: string[], range: string[]): boolean {
     }
 
     return true;
+}
+
+/** Names of SVG/MathML elements with HTML children, and encodings with which `annotation-xml` has them. */
+const htmlParentRegex =
+    /^(?:foreignobject|desc|title|m[inos]|mtext|text\/html|application\/xhtml\+xml)$/i;
+
+/**
+ * Check if an element's children are HTML elements even within SVG/MathML.
+ * @param element - Element to check.
+ * @param adapter - Adapter implementation used for DOM operations.
+ */
+function hasHtmlChildren<Node, ElementNode extends Node>(
+    element: ElementNode,
+    adapter: Adapter<Node, ElementNode>,
+): boolean {
+    const name = adapter.getName(element);
+    return htmlParentRegex.test(
+        name === "annotation-xml"
+            ? (adapter.getAttributeValue(element, "encoding") ?? "")
+            : name,
+    );
+}
+
+/**
+ * Create a function that checks if an element of an HTML document is an
+ * SVG/MathML element. It remembers its results, so the document must not change.
+ * @param adapter - Adapter implementation used for DOM operations.
+ */
+function createSvgOrMathmlCheck<Node, ElementNode extends Node>(
+    adapter: Adapter<Node, ElementNode>,
+): (element: ElementNode) => boolean {
+    // @ts-expect-error `ElementNode` is not extending object
+    const results = new WeakMap<ElementNode, boolean>();
+
+    return function isSvgOrMathml(element) {
+        const walked: ElementNode[] = [];
+        let node = element;
+        let result = results.get(node);
+
+        while (result === undefined) {
+            walked.push(node);
+            const name = adapter.getName(node);
+            const parent = getElementParent(node, adapter);
+
+            if (name === "svg" || name === "math") {
+                result = true;
+            } else if (parent === null || hasHtmlChildren(parent, adapter)) {
+                result = false;
+            } else {
+                node = parent;
+                result = results.get(node);
+            }
+        }
+
+        for (const checked of walked) results.set(checked, result);
+        return result;
+    };
 }
 
 /** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
@@ -179,7 +236,7 @@ export const filters: Record<string, Filter> = {
         return (element) => context.includes(element) && next(element);
     },
 
-    lang(next, { adapter, xmlMode = false }, _context, code) {
+    lang(next, { adapter, cacheResults, xmlMode = false }, _context, code) {
         const ranges = code
             .split(",")
             .map((r) => r.trim())
@@ -191,18 +248,27 @@ export const filters: Record<string, Filter> = {
                     .split("-"),
             );
 
+        // With `cacheResults: false`, each call creates its own check.
+        const sharedCheck =
+            cacheResults === false
+                ? undefined
+                : createSvgOrMathmlCheck(adapter);
+
         return function lang(element) {
+            let isSvgOrMathml = sharedCheck;
             let node: typeof element | null = element;
 
             while (node != null) {
-                // In HTML documents, an attribute with the literal localname
-                // "xml:lang" has no effect on language processing; only the
-                // `lang` attribute in no namespace does.
-                // https://html.spec.whatwg.org/multipage/dom.html#the-lang-and-xml:lang-attributes
-                const value = xmlMode
-                    ? (adapter.getAttributeValue(node, "xml:lang") ??
-                      adapter.getAttributeValue(node, "lang"))
-                    : adapter.getAttributeValue(node, "lang");
+                const xmlLang = adapter.getAttributeValue(node, "xml:lang");
+                // On an HTML element, `xml:lang` is an ordinary attribute.
+                const value =
+                    xmlLang != null &&
+                    (xmlMode ||
+                        (isSvgOrMathml ??= createSvgOrMathmlCheck(adapter))(
+                            node,
+                        ))
+                        ? xmlLang
+                        : adapter.getAttributeValue(node, "lang");
 
                 if (value != null) {
                     if (!value) {
