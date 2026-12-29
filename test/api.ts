@@ -4,6 +4,7 @@ import { type AnyNode, type Element, isTag } from "domhandler";
 import * as DomUtils from "domutils";
 import { parseDocument } from "htmlparser2";
 import { describe, expect, it, vi } from "vitest";
+
 import * as CSSselect from "../src/index.js";
 import type { Adapter } from "../src/types.js";
 
@@ -800,6 +801,7 @@ describe("API", () => {
         });
 
         it("should match chained siblings when `WeakRef` is not available", () => {
+            // oxlint-disable-next-line unicorn/no-useless-undefined -- `stubGlobal` requires the value.
             vi.stubGlobal("WeakRef", undefined);
             try {
                 const dom = parseDocument("<div><p></p><b></b><c></c></div>");

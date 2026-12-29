@@ -1,5 +1,6 @@
 import * as boolbase from "boolbase";
 import { type Selector, SelectorType, type TagSelector } from "css-what";
+
 import { compileGeneralSelector } from "./general.js";
 import { getElementParent } from "./helpers/querying.js";
 import {
@@ -63,11 +64,11 @@ function absolutize<Node, ElementNode extends Node>(
 
 /**
  * Compile a parsed selector token into an executable query function.
- * @param token Selector token(s) to compile.
- * @param options Options that control this operation.
- * @param compilationContext Compilation context for relative selector handling.
- * @param isHasSubselector Whether this is the outer selector of a :has pseudo.
- * @param shouldTrackNextSiblings Whether a list that matches every element (such as `*, + p`) may still set `shouldTestNextSiblings`; only for top-level queries.
+ * @param token - Selector token(s) to compile.
+ * @param options - Options that control this operation.
+ * @param compilationContext - Compilation context for relative selector handling.
+ * @param isHasSubselector - Whether this is the outer selector of a :has pseudo.
+ * @param shouldTrackNextSiblings - Whether a list that matches every element (such as `*, + p`) may still set `shouldTestNextSiblings`; only for top-level queries.
  */
 export function compileToken<Node, ElementNode extends Node>(
     token: InternalSelector[][],

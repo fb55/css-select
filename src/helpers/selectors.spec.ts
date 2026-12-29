@@ -4,6 +4,7 @@ import { isTag } from "domhandler";
 import * as DomUtils from "domutils";
 import { parseDocument } from "htmlparser2";
 import { describe, expect, it, vi } from "vitest";
+
 import { compile, selectAll } from "../index.js";
 import { canReadContext, sortRules } from "./selectors.js";
 
@@ -12,7 +13,7 @@ import { canReadContext, sortRules } from "./selectors.js";
  *
  * Note that the order of the rules might not be legal, and the resulting
  * string might not be parseable again.
- * @param selector Selector to sort
+ * @param selector - Selector to sort
  * @returns Sorted selector, which might not be a valid selector anymore.
  */
 function parseSortStringify(selector: string): string {
@@ -190,7 +191,7 @@ describe("sortRules", () => {
 
 /**
  * Checks whether any token of a selector can read the context.
- * @param selector Selector to check
+ * @param selector - Selector to check
  * @returns Whether the selector can read the context.
  */
 function canSelectorReadContext(selector: string): boolean {

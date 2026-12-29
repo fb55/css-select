@@ -1,4 +1,3 @@
-/* eslint-disable unicorn/prefer-includes-over-repeated-comparisons -- Keep selector quality comparisons allocation free. */
 import {
     AttributeAction,
     type AttributeSelector,
@@ -7,12 +6,16 @@ import {
     SelectorType,
     type Traversal,
 } from "css-what";
-import { nthOfRegex } from "../pseudo-selectors/filters.js";
+
 import type { InternalSelector } from "../types.js";
+
+/** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
+// oxlint-disable-next-line typescript/no-inferrable-types -- `isolatedDeclarations` needs the type.
+export const nthOfRegex: RegExp = /^(.+?\s)of\s+(.+)$/is;
 
 /**
  * Check whether a selector token performs traversal.
- * @param token Selector token(s) to compile.
+ * @param token - Selector token(s) to compile.
  */
 export function isTraversal(token: InternalSelector): token is Traversal {
     return token.type === "_flexibleDescendant" || isTraversalBase(token);
@@ -21,7 +24,7 @@ export function isTraversal(token: InternalSelector): token is Traversal {
 /**
  * Sort the parts of the passed selector, as there is potential for
  * optimization (some types of selectors are faster than others).
- * @param array Selector to sort
+ * @param array - Selector to sort
  */
 export function sortRules(array: InternalSelector[]): void {
     const ratings = array.map(getQuality);
@@ -156,7 +159,7 @@ const pseudoQualities = new Map<string, number>([
 /**
  * Determine the quality of the passed token. The higher the number, the
  * faster the token is to execute.
- * @param token Token to get the quality of.
+ * @param token - Token to get the quality of.
  * @returns The token's quality.
  */
 export function getQuality(token: InternalSelector): number {
@@ -212,8 +215,8 @@ export function getQuality(token: InternalSelector): number {
 /**
  * Check whether a token may read the query context: `:scope`, also when it
  * is nested or hidden behind a user-defined alias.
- * @param t Selector token under inspection.
- * @param pseudos User-defined pseudo-classes, which may be aliases.
+ * @param t - Selector token under inspection.
+ * @param pseudos - User-defined pseudo-classes, which may be aliases.
  */
 export function canReadContext(
     t: InternalSelector,
@@ -238,8 +241,8 @@ export function canReadContext(
 /**
  * Check whether the `of S` part of an `:nth-child()` argument can read the
  * context. The part stays a string until the pseudo is compiled.
- * @param argument The pseudo's argument.
- * @param pseudos User-defined pseudo-classes.
+ * @param argument - The pseudo's argument.
+ * @param pseudos - User-defined pseudo-classes.
  * @returns Whether the selector list can read the context. `true` when it does
  * not parse, so the caller stays on the safe side.
  */
@@ -261,7 +264,7 @@ function canNthOfReadContext(
 
 /**
  * Check whether a token or nested token includes `:scope`.
- * @param t Selector token under inspection.
+ * @param t - Selector token under inspection.
  */
 export function hasScopePseudo(t: InternalSelector): boolean {
     return (
