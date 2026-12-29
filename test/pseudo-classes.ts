@@ -896,6 +896,7 @@ describe(":lang", () => {
         // [markup, language of `#t` within `<html lang="en">`]
         ['<p id="t" xml:lang="fr">', "en"],
         ['<p id="t" xml:lang="">', "en"],
+        ['<p id="t" lang="">', undefined],
         ['<p id="t" lang="de" xml:lang="fr">', "de"],
         ['<p id="t" lang="" xml:lang="fr">', undefined],
         ['<svg id="t" xml:lang="fr">', "fr"],
@@ -914,11 +915,18 @@ describe(":lang", () => {
             "fr",
         ],
         ['<svg><desc><p><svg id="t" xml:lang="fr">', "fr"],
+        ['<svg><mtext lang="de"><text id="t" xml:lang="fr">', "fr"],
         ['<math xml:lang="fr"><mi><b id="t" xml:lang="de">', "fr"],
         ['<math xml:lang="fr"><MTEXT><p id="t" xml:lang="de">', "fr"],
         ['<math><mi><MGLYPH id="t" xml:lang="fr">', "fr"],
         ['<math><mtext><malignmark id="t" xml:lang="fr">', "fr"],
         ['<math><annotation-xml><ci id="t" xml:lang="fr">', "fr"],
+        [
+            '<math><annotation-xml><desc lang="de"><ci id="t" xml:lang="fr">',
+            "fr",
+        ],
+        ['<math><annotation-xml><svg id="t" xml:lang="fr">', "fr"],
+        ['<math><annotation-xml><svg><desc><p id="t" xml:lang="fr">', "en"],
         [
             '<math><annotation-xml encoding="title"><ci id="t" xml:lang="fr">',
             "fr",

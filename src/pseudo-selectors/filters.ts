@@ -45,45 +45,52 @@ function getLanguage<Node, ElementNode extends Node>(
     xmlMode: boolean | undefined,
 ): string | undefined {
     let node: ElementNode | null = element;
-    // The closest values. Only an ancestor can tell if `xmlLang` counts.
-    let xmlLang: string | undefined;
-    let lang: string | undefined;
+    // The language if `node` is an HTML, SVG or MathML element, which only its ancestors can tell.
+    let html: string | undefined;
+    let svg: string | undefined;
+    let math: string | undefined;
 
     while (node !== null) {
-        xmlLang ??= adapter.getAttributeValue(node, "xml:lang");
+        const xmlLang = adapter.getAttributeValue(node, "xml:lang");
+        const lang = adapter.getAttributeValue(node, "lang");
 
-        if (xmlLang == null) {
-            lang = adapter.getAttributeValue(node, "lang");
-            if (lang != null) return lang;
+        if (xmlMode || (xmlLang == null && svg == null && math == null)) {
+            const value = xmlLang ?? lang;
+            if (value != null) return value;
             node = getElementParent(node, adapter);
             continue;
         }
 
+        html ??= lang;
+        svg ??= xmlLang ?? lang;
+        math ??= xmlLang ?? lang;
+
         // Some parsers keep the case of names.
         const name = adapter.getName(node).toLowerCase();
-        if (xmlMode || name === "svg" || name === "math") return xmlLang;
+        if (name === "svg") html = svg;
+        if (name === "math") html = math;
+        if (html != null && html === svg && html === math) return html;
 
-        lang ??= adapter.getAttributeValue(node, "lang");
         node = getElementParent(node, adapter);
         if (node === null) break;
 
+        // These SVG and MathML elements have HTML children.
         const parentName = adapter.getName(node).toLowerCase();
-        // Children of these are HTML elements, where `xml:lang` doesn't count.
+        if (/^(?:foreignobject|desc|title)$/.test(parentName)) svg = html;
         if (
             parentName === "annotation-xml"
-                ? /^(?:text\/html|application\/xhtml\+xml)$/i.test(
+                ? name === "svg" ||
+                  /^(?:text\/html|application\/xhtml\+xml)$/i.test(
                       adapter.getAttributeValue(node, "encoding") ?? "",
                   )
-                : /^(?:foreignobject|desc|title)$/.test(parentName) ||
-                  (/^(?:m[inos]|mtext)$/.test(parentName) &&
-                      !/^(?:mglyph|malignmark)$/.test(name))
+                : /^(?:m[inos]|mtext)$/.test(parentName) &&
+                  !/^(?:mglyph|malignmark)$/.test(name)
         ) {
-            if (lang != null) return lang;
-            xmlLang = undefined;
+            math = html;
         }
     }
 
-    return lang;
+    return html;
 }
 
 /** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
