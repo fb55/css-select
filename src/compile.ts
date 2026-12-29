@@ -27,9 +27,21 @@ const SCOPE_TOKEN: Selector = {
     data: null,
 };
 
-/*
+/**
+ * Put the element a relative selector starts from in front of it: the element
+ * `:has()` checks (`HAS_ANCHOR`) inside `:has()`, and `:scope` everywhere else.
+ * Changes the lists in `token`.
+ *
  * CSS 4 Spec (Draft): 3.4.1. Absolutizing a Relative Selector
  * https://www.w3.org/TR/selectors4/#absolutizing
+ * @param token - The selector list, with one list of tokens per alternative.
+ * @param options - Options the selector is compiled with.
+ * @param options.adapter - Adapter used to check whether the context is a document.
+ * @param options.hasAnchor - Set inside `:has()`, also for selectors nested in its argument.
+ * @param context - The context of the query as a list, if it has one.
+ * @param isHasSubselector - Whether `token` is the argument of a `:has()`, such
+ * as `> a` in `:has(> a)`. False for a selector nested in that argument, such as
+ * `b` in `:has(:is(b))`, and outside `:has()`.
  */
 function absolutize<Node, ElementNode extends Node>(
     token: InternalSelector[][],
@@ -72,7 +84,7 @@ function absolutize<Node, ElementNode extends Node>(
  * @param token - Selector token(s) to compile.
  * @param options - Options that control this operation.
  * @param compilationContext - Compilation context for relative selector handling.
- * @param isHasSubselector - Whether this is the outer selector of a :has pseudo.
+ * @param isHasSubselector - Whether `token` is the argument of a `:has()`, and not a selector nested in that argument.
  * @param shouldTrackNextSiblings - Whether a list that matches every element (such as `*, + p`) may still set `shouldTestNextSiblings`; only for top-level queries.
  * @param isOwned - Whether no one else holds the selector's lists, as after parsing it for this compile.
  */
