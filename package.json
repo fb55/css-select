@@ -19,8 +19,7 @@
     },
     "files": [
         "dist",
-        "src",
-        "!**/*.spec.ts"
+        "!**/*.map"
     ],
     "type": "module",
     "sideEffects": false,

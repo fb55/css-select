@@ -68,8 +68,16 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
         return subselects["is"](next, alias, options, context);
     }
 
+    if (
+        data === null &&
+        (Object.hasOwn(subselects, name) ||
+            (Object.hasOwn(filters, name) && filters[name].length > 3))
+    ) {
+        throw new Error(`Pseudo-class :${name} requires an argument`);
+    }
+
     if (Object.hasOwn(filters, name)) {
-        return filters[name](next, data as string, options, context);
+        return filters[name](next, options, context, data as string);
     }
 
     if (Object.hasOwn(pseudos, name)) {

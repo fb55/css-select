@@ -42,19 +42,19 @@ const contextualLowercaseRegex = /[\uD800-\uDFFF]/u;
 /** Surrogates, of which a descendant can read one without its pair. */
 const contextualTextRegex = /[\uD800-\uDFFF]/;
 
-/** A pre-compiled pseudo filter. */
+/** A pre-compiled pseudo filter. The argument comes last, so `length` tells if it is read. */
 export type Filter = <Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
-    text: string,
     options: InternalOptions<Node, ElementNode>,
-    context?: Node[],
+    context: Node[] | undefined,
+    argument: string,
 ) => CompiledQuery<ElementNode>;
 
 function compileNth(
     shouldCountFromEnd: boolean,
     shouldCountSameType: boolean,
 ): Filter {
-    return function nth(next, rule, options, context) {
+    return function nth(next, options, context, rule) {
         const { adapter, equals } = options;
         const ofMatch = shouldCountSameType ? null : rule.match(nthOfRegex);
         const nthCheck = getNCheck(ofMatch ? ofMatch[1] : rule);
@@ -117,14 +117,14 @@ function compileNth(
  * Pre-compiled pseudo filters.
  */
 export const filters: Record<string, Filter> = {
-    contains(next, text, options) {
+    contains(next, options, _context, text) {
         const { getText } = options.adapter;
 
         return cacheParentResults(next, options, (element) =>
             getText(element).includes(text),
         );
     },
-    icontains(next, text, options) {
+    icontains(next, options, _context, text) {
         // Fold ς to σ, as case folding does: Σ lowercases to either by context.
         const itext = text.toLowerCase().replaceAll("ς", "σ");
         const shouldFoldSigma = itext.includes("σ");
@@ -154,22 +154,21 @@ export const filters: Record<string, Filter> = {
     "nth-last-of-type": compileNth(true, true),
 
     // TODO determine the actual root element
-    root(next, _rule, { adapter }) {
+    root(next, { adapter }) {
         return (element) =>
             getElementParent(element, adapter) === null && next(element);
     },
 
     scope<Node, ElementNode extends Node>(
         next: CompiledQuery<ElementNode>,
-        rule: string,
         options: InternalOptions<Node, ElementNode>,
-        context?: Node[],
+        context: Node[] | undefined,
     ): CompiledQuery<ElementNode> {
         const { equals } = options;
 
         if (!context || context.length === 0) {
             // Equivalent to :root
-            return filters["root"](next, rule, options);
+            return filters["root"](next, options, context, "");
         }
 
         if (context.length === 1) {
@@ -180,7 +179,7 @@ export const filters: Record<string, Filter> = {
         return (element) => context.includes(element) && next(element);
     },
 
-    lang(next, code, { adapter, xmlMode = false }) {
+    lang(next, { adapter, xmlMode = false }, _context, code) {
         const ranges = code
             .split(",")
             .map((r) => r.trim())
@@ -237,7 +236,7 @@ export const filters: Record<string, Filter> = {
 function dynamicStatePseudo(
     name: "isHovered" | "isVisited" | "isActive",
 ): Filter {
-    return function dynamicPseudo(next, _rule, { adapter }) {
+    return function dynamicPseudo(next, { adapter }) {
         const filterFunction = adapter[name];
 
         if (typeof filterFunction !== "function") {
