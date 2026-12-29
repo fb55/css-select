@@ -895,6 +895,7 @@ describe(":lang", () => {
     it.each([
         // [markup, language of `#t` within `<html lang="en">`]
         ['<p id="t" xml:lang="fr">', "en"],
+        ['<p id="t" xml:lang="">', "en"],
         ['<p id="t" lang="de" xml:lang="fr">', "de"],
         ['<p id="t" lang="" xml:lang="fr">', undefined],
         ['<svg id="t" xml:lang="fr">', "fr"],
@@ -903,14 +904,25 @@ describe(":lang", () => {
         ['<math xml:lang="fr"><mi id="t">', "fr"],
         ['<svg id="t" lang="de" xml:lang="fr">', "fr"],
         ['<svg id="t" lang="de" xml:lang="">', undefined],
+        ['<svg xml:lang="de"><g id="t" lang="de" xml:lang="fr">', "fr"],
         ['<svg><desc id="t" xml:lang="fr">', "fr"],
         ['<svg xml:lang="fr"><desc><p id="t" xml:lang="de">', "fr"],
         ['<svg xml:lang="fr"><title><b id="t" xml:lang="de">', "fr"],
         ['<svg xml:lang="fr"><foreignObject><p id="t" xml:lang="de">', "fr"],
+        [
+            '<svg xml:lang="de"><foreignObject><p lang="fr"><b id="t" xml:lang="de">',
+            "fr",
+        ],
         ['<svg><desc><p><svg id="t" xml:lang="fr">', "fr"],
         ['<math xml:lang="fr"><mi><b id="t" xml:lang="de">', "fr"],
         ['<math xml:lang="fr"><mtext><p id="t" xml:lang="de">', "fr"],
+        ['<math><mi><mglyph id="t" xml:lang="fr">', "fr"],
+        ['<math><mtext><malignmark id="t" xml:lang="fr">', "fr"],
         ['<math><annotation-xml><ci id="t" xml:lang="fr">', "fr"],
+        [
+            '<math><annotation-xml encoding="title"><ci id="t" xml:lang="fr">',
+            "fr",
+        ],
         [
             '<math xml:lang="fr"><annotation-xml encoding="text/html"><p id="t" xml:lang="de">',
             "fr",
@@ -920,7 +932,7 @@ describe(":lang", () => {
             "fr",
         ],
     ])("should find the language of %s as browsers do", (markup, expected) => {
-        // Like parse5, `lowerCaseTags: false` keeps the case of `foreignObject`.
+        // `lowerCaseTags: false` keeps the case of `foreignObject`, as in browsers.
         for (const lowerCaseTags of [true, false]) {
             const dom = parseDocument(`<html lang="en"><body>${markup}`, {
                 lowerCaseTags,
@@ -942,47 +954,21 @@ describe(":lang", () => {
         expect(CSSselect.selectAll(":lang(de)", dom, options)).toHaveLength(0);
     });
 
-    it("should check only once if an element is SVG/MathML", () => {
-        const dom = parseDocument(
-            '<a xml:lang="de"><b xml:lang="de"><i xml:lang="de"></i><u xml:lang="de"></u></b></a>',
-        );
-        const elements = DomUtils.getElementsByTagName("*", dom);
-        let calls = 0;
-        const adapter: Adapter<AnyNode, Element> = {
-            ...DomUtils,
-            isTag,
-            getName(element) {
-                calls++;
-                return element.name;
-            },
+    it("should support adapters with numbers as nodes", () => {
+        // 0 is an `svg` element, 1 its child.
+        const adapter: Adapter<number, number> = {
+            isTag: (_node): _node is number => true,
+            getName: (node) => (node === 0 ? "svg" : "text"),
+            getParent: (node) => (node === 0 ? null : 0),
+            getChildren: (node) => (node === 0 ? [1] : []),
+            getSiblings: (node) => [node],
+            getAttributeValue: (node, name) =>
+                node === 1 && name === "xml:lang" ? "fr" : undefined,
+            hasAttrib: (node, name) => node === 1 && name === "xml:lang",
+            removeSubsets: (nodes) => nodes,
+            getText: () => "",
         };
-
-        expect(CSSselect.selectAll(":lang(de)", dom, { adapter })).toHaveLength(
-            0,
-        );
-        // Read by the search, for the element itself and for its children.
-        expect(calls).toBeLessThanOrEqual(3 * elements.length);
-
-        calls = 0;
-        const uncached = CSSselect.compile(":lang(de)", {
-            adapter,
-            cacheResults: false,
-        });
-        expect(uncached(elements[2])).toBe(false);
-        // The element and its two ancestors, without the search.
-        expect(calls).toBeLessThanOrEqual(2 * 3);
-    });
-
-    it("should follow a moved element with `cacheResults: false`", () => {
-        const dom = parseDocument('<svg><a xml:lang="fr"></a></svg><p></p>');
-        const [svg, p] = dom.children as Element[];
-        const [element] = svg.children as Element[];
-        const isFrench = CSSselect.compile<AnyNode, Element>(":lang(fr)", {
-            cacheResults: false,
-        });
-        expect(isFrench(element)).toBe(true);
-        DomUtils.appendChild(p, element);
-        expect(isFrench(element)).toBe(false);
+        expect(CSSselect.selectAll(":lang(fr)", [0], { adapter })).toEqual([1]);
     });
 });
 
