@@ -7,6 +7,7 @@ import {
     getQuality,
     hasScopePseudo,
     isTraversal,
+    lowerCaseName,
     sortRules,
 } from "./helpers/selectors.js";
 import { PLACEHOLDER_ELEMENT } from "./pseudo-selectors/subselects.js";
@@ -112,7 +113,7 @@ export function compileToken<Node, ElementNode extends Node>(
         const { adapter, xmlMode, lowerCaseTags } = options;
         const names = new Set(
             token.map(([{ name }]) =>
-                !xmlMode || lowerCaseTags ? name.toLowerCase() : name,
+                !xmlMode || lowerCaseTags ? lowerCaseName(name, xmlMode) : name,
             ),
         );
         function isMatch(element: ElementNode): boolean {
