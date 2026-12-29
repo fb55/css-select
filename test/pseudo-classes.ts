@@ -899,9 +899,9 @@ describe(":lang", () => {
         ['<p id="t" lang="de" xml:lang="fr">', "de"],
         ['<p id="t" lang="" xml:lang="fr">', undefined],
         ['<svg id="t" xml:lang="fr">', "fr"],
-        ['<svg xml:lang="fr"><text id="t">', "fr"],
+        ['<SVG xml:lang="fr"><text id="t">', "fr"],
         ['<svg><g><text id="t" xml:lang="fr">', "fr"],
-        ['<math xml:lang="fr"><mi id="t">', "fr"],
+        ['<MATH xml:lang="fr"><mi id="t">', "fr"],
         ['<svg id="t" lang="de" xml:lang="fr">', "fr"],
         ['<svg id="t" lang="de" xml:lang="">', undefined],
         ['<svg xml:lang="de"><g id="t" lang="de" xml:lang="fr">', "fr"],
@@ -915,8 +915,8 @@ describe(":lang", () => {
         ],
         ['<svg><desc><p><svg id="t" xml:lang="fr">', "fr"],
         ['<math xml:lang="fr"><mi><b id="t" xml:lang="de">', "fr"],
-        ['<math xml:lang="fr"><mtext><p id="t" xml:lang="de">', "fr"],
-        ['<math><mi><mglyph id="t" xml:lang="fr">', "fr"],
+        ['<math xml:lang="fr"><MTEXT><p id="t" xml:lang="de">', "fr"],
+        ['<math><mi><MGLYPH id="t" xml:lang="fr">', "fr"],
         ['<math><mtext><malignmark id="t" xml:lang="fr">', "fr"],
         ['<math><annotation-xml><ci id="t" xml:lang="fr">', "fr"],
         [
@@ -928,11 +928,11 @@ describe(":lang", () => {
             "fr",
         ],
         [
-            '<math xml:lang="fr"><annotation-xml encoding="Application/XHTML+XML"><p id="t" xml:lang="de">',
+            '<math xml:lang="fr"><ANNOTATION-XML encoding="Application/XHTML+XML"><p id="t" xml:lang="de">',
             "fr",
         ],
     ])("should find the language of %s as browsers do", (markup, expected) => {
-        // `lowerCaseTags: false` keeps the case of `foreignObject`, as in browsers.
+        // `lowerCaseTags: false` keeps the case of names, such as `foreignObject` or `SVG`.
         for (const lowerCaseTags of [true, false]) {
             const dom = parseDocument(`<html lang="en"><body>${markup}`, {
                 lowerCaseTags,

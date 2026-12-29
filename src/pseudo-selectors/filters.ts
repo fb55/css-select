@@ -59,21 +59,22 @@ function getLanguage<Node, ElementNode extends Node>(
             continue;
         }
 
-        const name = adapter.getName(node);
+        // Some parsers keep the case of names.
+        const name = adapter.getName(node).toLowerCase();
         if (xmlMode || name === "svg" || name === "math") return xmlLang;
 
         lang ??= adapter.getAttributeValue(node, "lang");
         node = getElementParent(node, adapter);
         if (node === null) break;
 
-        const parentName = adapter.getName(node);
+        const parentName = adapter.getName(node).toLowerCase();
         // Children of these are HTML elements, where `xml:lang` doesn't count.
         if (
             parentName === "annotation-xml"
                 ? /^(?:text\/html|application\/xhtml\+xml)$/i.test(
                       adapter.getAttributeValue(node, "encoding") ?? "",
                   )
-                : /^(?:foreignobject|desc|title)$/i.test(parentName) ||
+                : /^(?:foreignobject|desc|title)$/.test(parentName) ||
                   (/^(?:m[inos]|mtext)$/.test(parentName) &&
                       !/^(?:mglyph|malignmark)$/.test(name))
         ) {
