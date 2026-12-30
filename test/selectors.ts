@@ -110,7 +110,7 @@ describe("selectors", () => {
         ],
         [
             ":selected",
-            '<select><option id="a"></option><option></option></select><select><option></option><option id="b" selected></option></select><select multiple><option></option><option id="c" selected></option></select>',
+            '<select><option id="a"></option><option></option></select><select><option></option><option id="b" selected></option></select><select multiple><option></option><option id="c" selected></option></select><select multiple><option></option></select>',
             ["a", "b", "c"],
         ],
     ])("%s in %s", (selector, html, expected) => {
