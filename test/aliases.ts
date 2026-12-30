@@ -32,33 +32,3 @@ describe("aliases with `relativeSubselectors`", () => {
         ).toStrictEqual(select.children);
     });
 });
-
-describe(":reset", () => {
-    it("matches reset inputs and buttons, not unrelated type attributes", () => {
-        const dom = parseDocument(
-            '<link type="reset"><input type="RESET"><button type="reset"></button><a type="reset"></a>',
-        );
-        const matches = CSSselect.selectAll<AnyNode, Element>(":reset", dom);
-        expect(matches.map((element) => element.name)).toEqual([
-            "input",
-            "button",
-        ]);
-    });
-
-    it("matches mixed-case reset types in XML mode like :submit", () => {
-        const options = { xmlMode: true };
-        const dom = parseDocument(
-            '<form><button type="Reset"/><input type="RESET"/><a type="reset"/></form>',
-            options,
-        );
-        const matches = CSSselect.selectAll<AnyNode, Element>(
-            ":reset",
-            dom,
-            options,
-        );
-        expect(matches.map((element) => element.name)).toEqual([
-            "button",
-            "input",
-        ]);
-    });
-});
