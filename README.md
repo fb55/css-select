@@ -94,8 +94,6 @@ selector (`b` in our example) to the leftmost (~~which would be `c`~~ of course
 For traversals, such as the _descendant_ operating the space between `a` and
 `b`, we walk up the DOM tree, starting from the element passed as argument.
 
-_//TODO: More in-depth description. Implementation details. Build a spaceship._
-
 ## API
 
 ```js
