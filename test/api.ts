@@ -669,7 +669,7 @@ describe("API", () => {
                     CSSselect.compile<AnyNode, Element>("> p", { context }),
                 ];
 
-                // As a search with these roots does, because `main` is inside `div`.
+                // `selectAll` also removes the second root, because `main` is inside `div`.
                 context.pop();
                 for (const query of queries) {
                     expect(CSSselect.selectAll(query, dom)).toHaveLength(size);

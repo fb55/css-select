@@ -111,8 +111,7 @@ export function _compileUnsafe<Node, ElementNode extends Node>(
         selector,
         convertedOptions,
         // A query keeps its scope when the caller's array changes later.
-        // oxlint-disable-next-line unicorn/prefer-spread -- A spread fills holes with `undefined`.
-        Array.isArray(scope) ? scope.slice() : scope,
+        Array.isArray(scope) ? [...scope] : scope,
     );
 }
 
