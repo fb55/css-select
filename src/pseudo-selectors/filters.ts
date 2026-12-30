@@ -34,7 +34,7 @@ function isExtendedFilter(tag: string[], range: string[]): boolean {
 }
 
 /** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
-// oxlint-disable-next-line typescript/no-inferrable-types -- `isolatedDeclarations` needs the type.
+// oxlint-disable-next-line prefer-named-capture-group, typescript/no-inferrable-types -- The groups are read by position, and `isolatedDeclarations` needs the type.
 export const nthOfRegex: RegExp = /^(.+?\s)of\s+(.+)$/is;
 
 /** Unpaired surrogates, which match where a surrogate pair spans elements. */
@@ -56,7 +56,7 @@ function compileNth(
 ): Filter {
     return function nth(next, options, context, rule) {
         const { adapter, equals } = options;
-        const ofMatch = shouldCountSameType ? null : rule.match(nthOfRegex);
+        const ofMatch = shouldCountSameType ? null : nthOfRegex.exec(rule);
         const nthCheck = getNCheck(ofMatch ? ofMatch[1] : rule);
 
         if (nthCheck === boolbase.falseFunc) return boolbase.falseFunc;

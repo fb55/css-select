@@ -1,10 +1,12 @@
 import * as boolbase from "boolbase";
 import { parse, type Selector } from "css-what";
-import type {
-    Element as DomHandlerElement,
-    AnyNode as DomHandlerNode,
+import {
+    type Element as DomHandlerElement,
+    type AnyNode as DomHandlerNode,
+    isCDATA,
+    isTag,
+    isText,
 } from "domhandler";
-import { isCDATA, isTag, isText } from "domhandler";
 import * as DomUtils from "domutils";
 
 import { compileToken } from "./compile.js";
@@ -262,7 +264,7 @@ function appendNextSiblings<Node, ElementNode extends Node>(
 export const selectAll: <Node, ElementNode extends Node>(
     query: Query<ElementNode>,
     elements: Node | Node[],
-    options?: Options<Node, ElementNode> | undefined,
+    options?: Options<Node, ElementNode>,
 ) => ElementNode[] = getSelectorFunction(
     <Node, ElementNode extends Node>(
         query: Predicate<ElementNode>,
@@ -284,7 +286,7 @@ export const selectAll: <Node, ElementNode extends Node>(
 export const selectOne: <Node, ElementNode extends Node>(
     query: Query<ElementNode>,
     elements: Node | Node[],
-    options?: Options<Node, ElementNode> | undefined,
+    options?: Options<Node, ElementNode>,
 ) => ElementNode | null = getSelectorFunction(
     <Node, ElementNode extends Node>(
         query: Predicate<ElementNode>,

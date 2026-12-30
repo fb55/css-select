@@ -22,6 +22,7 @@ import type {
  * @param hasExpensiveSubselector - Whether the selector contains expensive subselectors.
  * @param hasScope - Whether the selector contains `:scope`.
  */
+// oxlint-disable-next-line typescript/consistent-return -- Every type of selector returns or throws; TypeScript checks that none is missing.
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
     selector: InternalSelector,

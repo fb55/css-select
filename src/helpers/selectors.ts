@@ -77,6 +77,7 @@ export function sortRules(array: InternalSelector[]): void {
     }
 }
 
+// oxlint-disable-next-line typescript/consistent-return -- Every action returns; TypeScript checks that none is missing.
 function getAttributeQuality(token: AttributeSelector): number {
     switch (token.action) {
         case AttributeAction.Exists: {
@@ -158,6 +159,7 @@ const pseudoQualities = new Map<string, number>([
  * @returns The token's quality.
  */
 export function getQuality(token: InternalSelector): number {
+    // oxlint-disable-next-line typescript/switch-exhaustiveness-check -- Traversals and pseudo-elements share the default.
     switch (token.type) {
         case SelectorType.Universal: {
             return 50;

@@ -24,6 +24,7 @@ export function findAll<Node, ElementNode extends Node>(
     /** The index of the next node within `currentNodes`. */
     let currentIndex = 0;
 
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- The loop returns once no arrays are left.
     while (true) {
         // First, check if the current array has any more elements to look at.
         if (currentIndex >= currentNodes.length) {
@@ -90,6 +91,7 @@ export function findOne<Node, ElementNode extends Node>(
     /** The index of the next node within `currentNodes`. */
     let currentIndex = 0;
 
+    // oxlint-disable-next-line typescript/no-unnecessary-condition -- The loop returns once no arrays are left.
     while (true) {
         // First, check if the current array has any more elements to look at.
         if (currentIndex >= currentNodes.length) {

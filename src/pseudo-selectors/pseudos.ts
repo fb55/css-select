@@ -122,8 +122,8 @@ export const pseudos: Record<string, Pseudo> = {
  * @param subselect - Subselector passed to the pseudo-function.
  * @param argumentIndex - Index of the argument parser to apply.
  */
-export function verifyPseudoArguments<T extends unknown[]>(
-    isPseudoClassCondition: (...parameters: T) => boolean,
+export function verifyPseudoArguments(
+    isPseudoClassCondition: (...parameters: never[]) => boolean,
     name: string,
     subselect: PseudoSelector["data"],
     argumentIndex: number,

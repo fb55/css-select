@@ -29,22 +29,28 @@ function parseTemplates(html: string): Document {
     return dom;
 }
 
-// The previous pattern backtracked on long whitespace, taking minutes here.
-it("should reject a long whitespace nth argument without backtracking", () => {
-    expect(() =>
-        CSSselect.compile(`:nth-child(${" ".repeat(350_000)})`),
-    ).toThrow("n-th rule couldn't be parsed");
-}, 2000);
+describe(":nth-child", () => {
+    // The previous pattern backtracked on long whitespace, taking minutes here.
+    it("should reject a long whitespace argument without backtracking", () => {
+        expect(() =>
+            CSSselect.compile(`:nth-child(${" ".repeat(350_000)})`),
+        ).toThrow("n-th rule couldn't be parsed");
+    }, 2000);
+});
 
-it.each(["checkbox", "file", "image", "password", "radio"])(
-    ":%s matches only inputs of that type",
-    (type) => {
-        const nodes = parseDOM(
-            `<div type="${type}"></div><input type="${type}"><input type="text">`,
-        );
-        expect(CSSselect.selectAll(`:${type}`, nodes)).toEqual([nodes[1]]);
-    },
-);
+describe("input types", () => {
+    it.each(["checkbox", "file", "image", "password", "radio"])(
+        ":%s matches only inputs of that type",
+        (type) => {
+            const nodes = parseDOM(
+                `<div type="${type}"></div><input type="${type}"><input type="text">`,
+            );
+            expect(CSSselect.selectAll(`:${type}`, nodes)).toStrictEqual([
+                nodes[1],
+            ]);
+        },
+    );
+});
 
 describe(":icontains", () => {
     describe("ignore case", () => {
@@ -660,7 +666,7 @@ describe(":required", () => {
             CSSselect.selectAll<AnyNode, Element>(":required", dom).map(
                 (element) => element.attribs["id"],
             ),
-        ).toEqual(["text", "checkbox", "file", "unknown", "select"]);
+        ).toStrictEqual(["text", "checkbox", "file", "unknown", "select"]);
     });
 });
 

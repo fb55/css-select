@@ -1,5 +1,5 @@
 import { falseFunc } from "boolbase";
-import { parse, SelectorType, stringify } from "css-what";
+import { parse, type Selector, SelectorType, stringify } from "css-what";
 import { isTag } from "domhandler";
 import * as DomUtils from "domutils";
 import { parseDocument } from "htmlparser2";
@@ -101,7 +101,7 @@ describe("sortRules", () => {
             ...right,
             boundary,
         ];
-        function isPseudo(token: { type: string }) {
+        function isPseudo(token: Selector) {
             return token.type === SelectorType.Pseudo;
         }
         const expected = [
@@ -118,7 +118,7 @@ describe("sortRules", () => {
         Object.defineProperty(rules, 0, { writable: false });
         sortRules(rules);
 
-        expect(rules.length).toBe(expected.length);
+        expect(rules).toHaveLength(expected.length);
         expect(rules.every((token, index) => token === expected[index])).toBe(
             true,
         );

@@ -1,10 +1,16 @@
-import type { AnyNode, ChildNode, Element, ParentNode } from "domhandler";
+import {
+    type AnyNode,
+    type ChildNode,
+    type Element,
+    isTag,
+    type ParentNode,
+} from "domhandler";
 import * as DomUtils from "domutils";
 import { parseDocument } from "htmlparser2";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import * as CSSselect from "../src/index.js";
-import { parseDOM } from "./tools/helper.js";
+import { parseDOM, type SimpleDocument } from "./tools/helper.js";
 import {
     createWithFriesXML,
     loadDocument,
@@ -12,7 +18,7 @@ import {
     t,
 } from "./tools/sizzle-testinit.js";
 
-let document = loadDocument();
+let document: SimpleDocument;
 
 describe("Sizzle", () => {
     beforeEach(() => {
@@ -37,7 +43,9 @@ describe("Sizzle", () => {
         expect(CSSselect.selectAll("\t", document)).toHaveLength(0);
 
         // Select all
-        expect(CSSselect.selectAll("*", document).length >= 30).toBe(true);
+        expect(
+            CSSselect.selectAll("*", document).length,
+        ).toBeGreaterThanOrEqual(30);
         const all = CSSselect.selectAll("*", document);
         const hasNoComments = all.every(
             (element: AnyNode) => element.nodeType !== 8,
@@ -198,14 +206,9 @@ describe("Sizzle", () => {
         expect(CSSselect.selectAll("meta property thing", xml)).toHaveLength(2);
         // Check for namespaced element
         expect(
-            CSSselect.is(
-                // @ts-expect-error lib version is too old
-                xml.children.findLast((t) => t.type === "tag"),
-                String.raw`soap\:Envelope`,
-                {
-                    xmlMode: true,
-                },
-            ),
+            CSSselect.is(xml.children.find(isTag), String.raw`soap\:Envelope`, {
+                xmlMode: true,
+            }),
         ).toBe(true);
 
         xml = parseDocument(
@@ -976,6 +979,7 @@ describe("Sizzle", () => {
         t("[constructor]", []);
         // Gecko Object.prototype property "watch" (negative)',
         t("[watch]", []);
+        // oxlint-disable-next-line typescript/dot-notation -- TypeScript gives `.constructor` the type of the one every object has.
         foo.attribs["constructor"] = "foo";
         foo.attribs["watch"] = "bar";
         // Object.prototype property "constructor"',
