@@ -125,7 +125,7 @@ export function compileToken<Node, ElementNode extends Node>(
         absolutize(token, options, finalContext);
     } else if (token.some((t) => t.length > 0 && isTraversal(t[0]))) {
         throw new Error(
-            "Relative selectors are not allowed when the `relativeSelector` option is disabled, or in nested selectors unless `relativeSubselectors` is enabled",
+            "Relative selectors are not allowed when the `relativeSelector` option is disabled, or in nested selectors. Write `:scope > p` instead of `> p`",
         );
     }
 
@@ -190,8 +190,7 @@ export function compileToken<Node, ElementNode extends Node>(
         // `:has()` compiles its argument with a placeholder as the context.
         const isInHas = finalContext?.[0] === PLACEHOLDER_ELEMENT;
         const anchor =
-            isInHas &&
-            (options.relativeSubselectors || dependsOnScope(rules, options))
+            isInHas && dependsOnScope(rules, options)
                 ? finalContext
                 : undefined;
         /** Combinators in `next` that test many elements, and in all `rules`. */
