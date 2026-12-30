@@ -42,7 +42,7 @@ describe("selectors", () => {
             mixedCaseTitles,
             ["none", "bar", "foo-bar", "bar_foo"],
         ],
-        [String.raw`.a\[b\]`, '<br id="a" class="a[b]">', ["a"]],
+        [String.raw`.a\.b\[c\]`, '<br id="a" class="a.b[c]">', ["a"]],
 
         // After nested elements, the search has to go on where it left each level.
         [
@@ -69,10 +69,14 @@ describe("selectors", () => {
         [":last-of-type", siblings, ["b2", "p3", "i1"]],
         [":only-of-type", siblings, ["i1"]],
         ["b:last-child", '<p><b id="a"></b></p>', ["a"]],
-        ["b:only-child", '<p>x<b id="a"></b></p><p><b></b><b></b></p>', ["a"]],
+        ["b:only-child", '<p>x<b id="a"></b></p><p><b></b><i></i></p>', ["a"]],
 
         [":contains(b)", '<p id="a">abc</p><p>ac</p>', ["a"]],
-        ["p:empty", '<p id="a"><!--comment--></p><p>text</p>', ["a"]],
+        [
+            "p:empty",
+            '<p><b></b></p><p id="a"><!--comment--></p><p>text</p>',
+            ["a"],
+        ],
         ["p:parent", '<p></p><p id="a">text</p>', ["a"]],
         [
             ":header",
@@ -101,7 +105,7 @@ describe("selectors", () => {
         ],
         [
             ":checked",
-            '<input id="a" type="checkbox" checked><input type="checkbox"><input id="b" type="radio" checked><select><option id="c" selected></option></select>',
+            '<input id="a" type="checkbox" checked><input type="checkbox"><input id="b" type="radio" checked><input type="radio"><select><option id="c" selected></option></select>',
             ["a", "b", "c"],
         ],
         [
