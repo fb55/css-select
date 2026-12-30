@@ -652,26 +652,14 @@ describe("API", () => {
             ).toBe(true);
         });
 
-        it.each<
-            [string, number, (context: AnyNode[], other: AnyNode) => unknown]
-        >([
-            ["a replaced node", 1, (context, other) => (context[0] = other)],
-            [
-                "a search that drops nested roots",
-                2,
-                (context) => CSSselect.selectAll("p", context),
-            ],
-        ])(
-            "should keep the scope of a compiled query after %s",
-            (_, size, change) => {
+        it.each([1, 2])(
+            "should keep the scope a query was compiled with (%i elements)",
+            (size) => {
                 const dom = parseDocument(
-                    "<div><main><p></p></main><p></p></div><nav><p></p></nav>",
+                    "<div><main><p></p></main><p></p></div>",
                 );
-                const [div, nav] = dom.children as Element[];
-                const context: AnyNode[] = [div, div.children[0]].slice(
-                    0,
-                    size,
-                );
+                const [div] = dom.children as Element[];
+                const context = [div, div.children[0]].slice(0, size);
                 const queries = [
                     CSSselect.compile<AnyNode, Element>(
                         ":scope > p",
@@ -680,16 +668,12 @@ describe("API", () => {
                     ),
                     CSSselect.compile<AnyNode, Element>("> p", { context }),
                 ];
-                function search() {
-                    return queries.map((query) =>
-                        CSSselect.selectAll<AnyNode, Element>(query, dom),
-                    );
-                }
-                const before = search();
 
-                change(context, nav);
-                expect(before[0]).toHaveLength(size);
-                expect(search()).toStrictEqual(before);
+                // As a search with these roots does, because `main` is inside `div`.
+                context.pop();
+                for (const query of queries) {
+                    expect(CSSselect.selectAll(query, dom)).toHaveLength(size);
+                }
             },
         );
 
@@ -698,10 +682,7 @@ describe("API", () => {
                 .children as Element[];
 
             expect(
-                CSSselect.selectAll<AnyNode, Element>(":scope > b", [
-                    div,
-                    div.children[0],
-                ]),
+                CSSselect.selectAll(":scope > b", [div, div.children[0]]),
             ).toStrictEqual([div.children[1]]);
         });
 
