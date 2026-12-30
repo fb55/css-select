@@ -16,9 +16,9 @@ describe(":selected", () => {
             '<select><option id="x" disabled></option><optgroup disabled><option id="x"></optgroup><optgroup><option id="a"></optgroup><option id="x"></select>',
             ["a"],
         ],
-        // The last marked option, also a disabled one.
+        // The last marked option, also a disabled one or in a list box.
         [
-            '<select><optgroup><option id="x" selected></optgroup><optgroup disabled><option id="a" disabled selected></optgroup></select>',
+            '<select size="2"><optgroup><option id="x" selected></optgroup><optgroup disabled><option id="a" disabled selected></optgroup></select>',
             ["a"],
         ],
         // Options that are not in the select's list keep their own mark.
@@ -31,13 +31,19 @@ describe(":selected", () => {
             ["a"],
         ],
     ])("should find the selected options in %s", (html, ids) => {
+        const { children } = parseDocument(html);
+        const [select] = children as Element[];
+
         for (const selector of ["[id]:selected", "[id]:checked"]) {
-            expect(
-                CSSselect.selectAll<AnyNode, Element>(
-                    selector,
-                    parseDocument(html),
-                ).map((element) => element.attribs["id"]),
-            ).toEqual(ids);
+            // Searching each child of the select by itself finds the same options.
+            for (const roots of [children, select.children]) {
+                const matches = roots.flatMap((root) =>
+                    CSSselect.selectAll<AnyNode, Element>(selector, [root]),
+                );
+                expect(matches.map((element) => element.attribs["id"])).toEqual(
+                    ids,
+                );
+            }
         }
     });
 
