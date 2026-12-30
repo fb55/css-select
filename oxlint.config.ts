@@ -312,6 +312,8 @@ export default defineConfig({
                         ],
                     },
                 ],
+                // The running search is module state, not test setup.
+                ...off("vitest/require-hook"),
             },
         },
         {
