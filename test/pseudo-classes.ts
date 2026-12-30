@@ -36,6 +36,16 @@ it("should reject a long whitespace nth argument without backtracking", () => {
     ).toThrow("n-th rule couldn't be parsed");
 }, 2000);
 
+it.each(["checkbox", "file", "image", "password", "radio"])(
+    ":%s matches only inputs of that type",
+    (type) => {
+        const nodes = parseDOM(
+            `<div type="${type}"></div><input type="${type}"><input type="text">`,
+        );
+        expect(CSSselect.selectAll(`:${type}`, nodes)).toEqual([nodes[1]]);
+    },
+);
+
 describe(":icontains", () => {
     describe("ignore case", () => {
         it("should match full string", () => {

@@ -125,7 +125,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
 
                 for (
                     let current: ElementNode | null = start;
-                    current && current !== stop;
+                    current !== null && current !== stop;
                     current = getElementParent(current, adapter)
                 ) {
                     const cached = answers?.get(current as object)?.matches;
@@ -154,7 +154,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
 
                 for (
                     let walked = 0;
-                    (current = getElementParent(current, adapter)) &&
+                    (current = getElementParent(current, adapter)) !== null &&
                     current !== stop;
                     walked++
                 ) {
