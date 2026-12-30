@@ -91,6 +91,10 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
     }
 
     if (Object.hasOwn(filters, name)) {
+        if (data !== null && filters[name].length <= 3) {
+            throw new Error(`Pseudo-class :${name} doesn't have any arguments`);
+        }
+
         return filters[name](next, options, context, data as string);
     }
 
