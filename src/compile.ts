@@ -115,7 +115,7 @@ export function compileToken<Node, ElementNode extends Node>(
                 !xmlMode || lowerCaseTags ? name.toLowerCase() : name,
             ),
         );
-        if (!xmlMode) {
+        if (!xmlMode && lowerCaseTags !== false) {
             // HTML names are lowercase, SVG names such as `clipPath` are not.
             for (const [{ name }] of token) names.add(name);
         }

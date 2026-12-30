@@ -11,8 +11,8 @@ import type {
 } from "./types.js";
 
 /**
- * Look for an attribute as the selector writes it, then in lowercase.
- * HTML names are lowercase, SVG names such as `viewBox` are not.
+ * Look for an attribute in lowercase, then as the selector writes it.
+ * HTML names are lowercase, SVG and MathML names such as `viewBox` are not.
  * @param adapter - Adapter to read the attributes with.
  * @param originalName - Attribute name as written in the selector.
  */
@@ -23,11 +23,11 @@ function withOriginalName<Node, ElementNode extends Node>(
     return {
         ...adapter,
         getAttributeValue: (element, lowerName) =>
-            adapter.getAttributeValue(element, originalName) ??
-            adapter.getAttributeValue(element, lowerName),
+            adapter.getAttributeValue(element, lowerName) ??
+            adapter.getAttributeValue(element, originalName),
         hasAttrib: (element, lowerName) =>
-            adapter.hasAttrib(element, originalName) ||
-            adapter.hasAttrib(element, lowerName),
+            adapter.hasAttrib(element, lowerName) ||
+            adapter.hasAttrib(element, originalName),
     };
 }
 

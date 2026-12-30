@@ -792,7 +792,7 @@ describe("API", () => {
         describe("SVG and MathML names with capital letters", () => {
             // As in a browser: HTML names are lowercase, SVG names keep their case.
             const svgDom = parseDocument(
-                '<svg viewBox="0 0 10 10"><clipPath></clipPath></svg><p title="a"></p>',
+                '<svg viewBox="0 0 10 10"><clipPath></clipPath></svg><math definitionURL="b"></math><p title="a"></p>',
                 { lowerCaseAttributeNames: false },
             );
             function names(selector: string) {
@@ -820,6 +820,7 @@ describe("API", () => {
                 expect(names('[viewBox~="10"]')).toEqual(["svg"]);
                 expect(names('[viewBox="0 0 10 10" i]')).toEqual(["svg"]);
                 expect(names('svg[viewBox!="0 0 10 10"]')).toEqual([]);
+                expect(names("[definitionURL=b]")).toEqual(["math"]);
             });
 
             it("should compare them as written", () => {
@@ -846,6 +847,19 @@ describe("API", () => {
                 expect(
                     CSSselect.selectAll("[viewBox]", lowerCaseDom),
                 ).toHaveLength(1);
+            });
+
+            it("should prefer the lowercase name", () => {
+                const bothCases = parseDocument(
+                    '<p title="ok" TITLE="wrong"></p>',
+                    { lowerCaseAttributeNames: false },
+                );
+                expect(
+                    CSSselect.selectAll('[TITLE="ok"]', bothCases),
+                ).toHaveLength(1);
+                expect(
+                    CSSselect.selectAll('[TITLE="wrong"]', bothCases),
+                ).toHaveLength(0);
             });
         });
 
