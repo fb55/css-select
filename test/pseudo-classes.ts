@@ -671,6 +671,7 @@ describe(":nth-child(An+B of S)", () => {
         // The 2nd element, but the first and the last with the class.
         [":nth-child(1 of .b)", ["2"]],
         [":nth-last-child(1 of .b)", ["2"]],
+        [":nth-last-child(1 of .a)", ["5"]],
     ])("%s should count only matching elements", (selector, ids) => {
         const dom = parseDocument(
             '<i class="a" id="1"></i><i class="b" id="2"></i><i class="a" id="3"></i><i></i><i class="a" id="5"></i>',

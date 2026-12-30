@@ -22,14 +22,14 @@ describe("selectors", () => {
         // The `:not()` runs after the attribute test, so both have to hold.
         ["[title^=foo]:not(#foo-bar)", titles, ["foo"]],
         ["[title$=foo]:not(#bar_foo)", titles, ["foo"]],
-        ["[title*=foo]:not(#foo-bar)", titles, ["foo", "bar_foo"]],
+        ["[title*=foo]:not(#foo)", titles, ["foo-bar", "bar_foo"]],
         ["[title!='']:not(#foo)", titles, ["bar", "foo-bar", "bar_foo"]],
         ["[title^='']", titles, []],
         ["[title|=foo]", titles, ["foo", "foo-bar"]],
         [
-            "[title!=foo]:not(#none)",
+            "[title!=foo]:not(#empty)",
             titles,
-            ["empty", "bar", "foo-bar", "bar_foo"],
+            ["none", "bar", "foo-bar", "bar_foo"],
         ],
         ["[title=foo]:not(#foo)", titles, []],
         ["[title*=FOO i]", mixedCaseTitles, ["foo", "foo-bar", "bar_foo"]],
@@ -38,12 +38,23 @@ describe("selectors", () => {
         ["[title^=FOO i]", mixedCaseTitles, ["foo", "foo-bar"]],
         ["[title$=FOO i]", mixedCaseTitles, ["foo", "bar_foo"]],
         [
-            "[title!=FOO i]:not(#none)",
+            "[title!=FOO i]:not(#empty)",
             mixedCaseTitles,
-            ["empty", "bar", "foo-bar", "bar_foo"],
+            ["none", "bar", "foo-bar", "bar_foo"],
         ],
         [String.raw`.a\[b\]`, '<br id="a" class="a[b]">', ["a"]],
 
+        // After nested elements, the search has to go on where it left each level.
+        [
+            "b ~ i",
+            '<p><b><i></i></b><i id="a"></i></p><b></b><i id="b"></i>',
+            ["a", "b"],
+        ],
+        [
+            "b ~ i",
+            '<br><p><b><i></i></b><i id="a"></i><i id="b"></i></p><b></b><i id="c"></i>',
+            ["a", "b", "c"],
+        ],
         ["#p2 ~ *", siblings, ["p3", "i1"]],
         ["#p2 + *", siblings, ["p3"]],
         ["p:nth-child(odd)", siblings, ["p3"]],
@@ -60,9 +71,14 @@ describe("selectors", () => {
         ["b:last-child", '<p><b id="a"></b></p>', ["a"]],
         ["b:only-child", '<p>x<b id="a"></b></p><p><b></b><b></b></p>', ["a"]],
 
+        [":contains(b)", '<p id="a">abc</p><p>ac</p>', ["a"]],
         ["p:empty", '<p id="a"><!--comment--></p><p>text</p>', ["a"]],
         ["p:parent", '<p></p><p id="a">text</p>', ["a"]],
-        [":header", '<h1 id="a"></h1><header></header>', ["a"]],
+        [
+            ":header",
+            '<h1 id="a"></h1><h2 id="b"></h2><h6 id="c"></h6><header></header>',
+            ["a", "b", "c"],
+        ],
         [
             ":input",
             '<input id="a"><textarea id="b"></textarea><select id="c"></select><button id="d"></button><p></p>',
@@ -75,21 +91,31 @@ describe("selectors", () => {
         ],
         [
             ":reset",
-            '<button id="a" type="reset"></button><button></button>',
-            ["a"],
+            '<button id="a" type="reset"></button><input id="b" type="reset"><button type="submit"></button>',
+            ["a", "b"],
         ],
         [
             ":text",
-            '<input id="a"><input id="b" type="TEXT"><input type="radio">',
+            '<input id="a"><input id="b" type="TEXT"><input type="radio"><p></p>',
             ["a", "b"],
         ],
         [
+            ":checked",
+            '<input id="a" type="checkbox" checked><input type="checkbox"><input id="b" type="radio" checked><select><option id="c" selected></option></select>',
+            ["a", "b", "c"],
+        ],
+        [
             ":selected",
-            '<select><option id="a"></option><option></option></select><select><option></option><option id="b" selected></option></select><select multiple><option></option></select>',
-            ["a", "b"],
+            '<select><option id="a"></option><option></option></select><select><option></option><option id="b" selected></option></select><select multiple><option></option><option id="c" selected></option></select>',
+            ["a", "b", "c"],
         ],
     ])("%s in %s", (selector, html, expected) => {
-        expect(ids(selector, parseDocument(html))).toStrictEqual(expected);
+        const dom = parseDocument(html);
+
+        expect(ids(selector, dom)).toStrictEqual(expected);
+        expect(
+            CSSselect.selectOne<AnyNode, Element>(selector, dom)?.attribs["id"],
+        ).toBe(expected[0]);
     });
 
     it("searches a context", () => {
