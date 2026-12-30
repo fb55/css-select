@@ -87,7 +87,9 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 return function isDescendant(element: ElementNode): boolean {
                     let current: ElementNode | null = element;
 
-                    while ((current = getElementParent(current, adapter))) {
+                    while (
+                        (current = getElementParent(current, adapter)) !== null
+                    ) {
                         if (next(current)) {
                             return true;
                         }
@@ -123,13 +125,18 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 let current: ElementNode | null = element;
                 let result: { matches: boolean } | undefined;
 
-                while ((current = getElementParent(current, adapter))) {
+                while (
+                    (current = getElementParent(current, adapter)) !== null
+                ) {
                     const cached = resultCache.get(current);
 
                     if (cached === undefined) {
                         result ??= { matches: false };
                         result.matches = next(current);
-                        resultCache.set(current, result);
+                        // A `WeakMap` can't hold primitive nodes.
+                        if (Object(current) === current) {
+                            resultCache.set(current, result);
+                        }
                         if (result.matches) {
                             return true;
                         }
