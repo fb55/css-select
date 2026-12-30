@@ -32,9 +32,9 @@ export function findAll<Node, ElementNode extends Node>(
                 return result;
             }
 
-            // biome-ignore lint/style/noNonNullAssertion: The stack is not empty.
+            // oxlint-disable-next-line typescript/no-non-null-assertion -- The stack is not empty.
             currentNodes = nodeStack.pop()!;
-            // biome-ignore lint/style/noNonNullAssertion: The stack is not empty.
+            // oxlint-disable-next-line typescript/no-non-null-assertion -- The stack is not empty.
             currentIndex = indexStack.pop()!;
 
             // Loop back to the start to continue with the next array.
@@ -98,9 +98,9 @@ export function findOne<Node, ElementNode extends Node>(
                 return null;
             }
 
-            // biome-ignore lint/style/noNonNullAssertion: The stack is not empty.
+            // oxlint-disable-next-line typescript/no-non-null-assertion -- The stack is not empty.
             currentNodes = nodeStack.pop()!;
-            // biome-ignore lint/style/noNonNullAssertion: The stack is not empty.
+            // oxlint-disable-next-line typescript/no-non-null-assertion -- The stack is not empty.
             currentIndex = indexStack.pop()!;
 
             // Loop back to the start to continue with the next array.
