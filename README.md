@@ -295,7 +295,7 @@ _As defined by CSS 4 and / or jQuery._
         - [`:password`](https://api.jquery.com/password-selector): Selects
           `input` elements of type `password`.
         - [`:reset`](https://api.jquery.com/reset-selector): Selects `input`
-          elements of type `reset`.
+          and `button` elements of type `reset`.
         - [`:radio`](https://api.jquery.com/radio-selector): Selects `input`
           elements of type `radio`.
         - [`:submit`](https://api.jquery.com/submit-selector): Selects `input`
