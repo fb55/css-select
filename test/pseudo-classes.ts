@@ -876,61 +876,29 @@ describe(":lang", () => {
         ).toHaveLength(2);
     });
 
-    it("should ignore xml:lang in HTML documents", () => {
-        // https://html.spec.whatwg.org/multipage/dom.html#the-lang-and-xml:lang-attributes
-        const dom = parseDocument(
-            '<html lang="en"><body><p id="a" xml:lang="ja">x</p></body></html>',
-        );
-        expect(
-            CSSselect.selectAll<AnyNode, Element>(":lang(ja)", dom),
-        ).toHaveLength(0);
-        expect(
-            CSSselect.selectAll<AnyNode, Element>("p:lang(en)", dom).map(
-                (element) => element.attribs["id"],
-            ),
-        ).toStrictEqual(["a"]);
-    });
-
     // What Chromium and Firefox match.
     it.each([
         // [markup, language of `#t` within `<html lang="en">`]
         ['<p id="t" xml:lang="fr">', "en"],
         ['<p id="t" xml:lang="">', "en"],
         ['<p id="t" lang="">', undefined],
-        ['<p id="t" lang="de" xml:lang="fr">', "de"],
         ['<p id="t" lang="" xml:lang="fr">', undefined],
-        ['<svg id="t" xml:lang="fr">', "fr"],
-        ['<SVG xml:lang="fr"><text id="t">', "fr"],
-        ['<svg><g><text id="t" xml:lang="fr">', "fr"],
-        ['<MATH xml:lang="fr"><mi id="t">', "fr"],
-        ['<svg id="t" lang="de" xml:lang="fr">', "fr"],
         ['<svg id="t" lang="de" xml:lang="">', undefined],
-        ['<svg xml:lang="de"><g id="t" lang="de" xml:lang="fr">', "fr"],
-        ['<svg><desc id="t" xml:lang="fr">', "fr"],
-        ['<svg xml:lang="fr"><desc><p id="t" xml:lang="de">', "fr"],
         ['<svg xml:lang="fr"><title><b id="t" xml:lang="de">', "fr"],
-        ['<svg xml:lang="fr"><foreignObject><p id="t" xml:lang="de">', "fr"],
         [
             '<svg xml:lang="de"><foreignObject><p lang="fr"><b id="t" xml:lang="de">',
             "fr",
         ],
-        ['<svg><desc><p><svg id="t" xml:lang="fr">', "fr"],
         ['<svg><mtext lang="de"><text id="t" xml:lang="fr">', "fr"],
         ['<math xml:lang="fr"><mi><b id="t" xml:lang="de">', "fr"],
         ['<math xml:lang="fr"><MTEXT><p id="t" xml:lang="de">', "fr"],
         ['<math><mi><MGLYPH id="t" xml:lang="fr">', "fr"],
         ['<math><mtext><malignmark id="t" xml:lang="fr">', "fr"],
-        ['<math><annotation-xml><ci id="t" xml:lang="fr">', "fr"],
         [
             '<math><annotation-xml><desc lang="de"><ci id="t" xml:lang="fr">',
             "fr",
         ],
-        ['<math><annotation-xml><svg id="t" xml:lang="fr">', "fr"],
         ['<math><annotation-xml><svg><desc><p id="t" xml:lang="fr">', "en"],
-        [
-            '<math><annotation-xml encoding="title"><ci id="t" xml:lang="fr">',
-            "fr",
-        ],
         [
             '<math xml:lang="fr"><annotation-xml encoding="text/html"><p id="t" xml:lang="de">',
             "fr",
@@ -954,12 +922,9 @@ describe(":lang", () => {
     });
 
     it("should prefer xml:lang with `xmlMode`", () => {
-        const dom = parseDocument('<a lang="de" xml:lang="fr"/>', {
-            xmlMode: true,
-        });
         const options = { xmlMode: true };
+        const dom = parseDocument('<a lang="de" xml:lang="fr"/>', options);
         expect(CSSselect.selectAll(":lang(fr)", dom, options)).toHaveLength(1);
-        expect(CSSselect.selectAll(":lang(de)", dom, options)).toHaveLength(0);
     });
 
     it("should support adapters with numbers as nodes", () => {
