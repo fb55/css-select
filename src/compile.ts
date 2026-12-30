@@ -233,10 +233,15 @@ export function compileToken<Node, ElementNode extends Node>(
                 anchor,
             );
 
-            if (!isUniversal && getQuality(rule) === 0) {
-                hasExpensiveSubselector = true;
-            } else if (isWalk(rule)) {
+            if (isWalk(rule)) {
                 walks++;
+            } else if (
+                // Only matters to the rules that follow.
+                rule !== rules.at(-1) &&
+                !isUniversal &&
+                getQuality(rule) === 0
+            ) {
+                hasExpensiveSubselector = true;
             }
 
             // If the sub-selector won't match any elements, skip it.

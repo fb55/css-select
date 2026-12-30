@@ -22,6 +22,8 @@ export function isTraversal(token: InternalSelector): token is Traversal {
  * @param array - Selector to sort
  */
 export function sortRules(array: InternalSelector[]): void {
+    if (array.length < 2) return;
+
     const ratings = array.map(getQuality);
     // Insertion sort is quadratic; past eight moves per token, the built-in sort takes over.
     let moves = 8 * array.length;
@@ -186,20 +188,19 @@ export function getQuality(token: InternalSelector): number {
                 // Expensive in any case — run as late as possible.
                 return 0;
             }
-            return Array.isArray(token.data)
-                ? // Eg. `:is`, `:not`
-                  Math.max(
-                      // If we have traversals, try to avoid executing this selector
-                      0,
-                      Math.min(
-                          // A negation matches most elements: run it after the selective tests.
-                          token.name === "not" ? 4 : Number.MAX_VALUE,
-                          ...token.data.map((d) =>
-                              Math.min(...d.map(getQuality)),
-                          ),
-                      ),
-                  )
-                : (pseudoQualities.get(token.name) ?? 1);
+            if (!Array.isArray(token.data)) {
+                return pseudoQualities.get(token.name) ?? 1;
+            }
+            // Eg. `:is`, `:not`. A negation matches most elements: run it after the selective tests.
+            let quality = token.name === "not" ? 4 : Number.MAX_VALUE;
+            for (const rules of token.data) {
+                for (const rule of rules) {
+                    quality = Math.min(quality, getQuality(rule));
+                    // If we have traversals, try to avoid executing this selector.
+                    if (quality <= 0) return 0;
+                }
+            }
+            return quality;
         }
         default: {
             return -1;
