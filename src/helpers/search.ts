@@ -8,8 +8,10 @@
  */
 
 /** Searches started so far. */
+// oxlint-disable-next-line vitest/require-hook -- This is module state, not test setup.
 let searches = 0;
 /** The search that runs; calls outside any search share search 0. */
+// oxlint-disable-next-line vitest/require-hook -- This is module state, not test setup.
 let search = 0;
 
 /** Start a search, returning its number. */
