@@ -39,8 +39,7 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
 
     if (Array.isArray(data)) {
         if (!Object.hasOwn(subselects, name)) {
-            // oxlint-disable-next-line typescript/no-base-to-string, typescript/restrict-template-expressions -- The message only has to name the pseudo-class.
-            throw new Error(`Unknown pseudo-class :${name}(${data})`);
+            throw new Error(`Unknown pseudo-class :${name}`);
         }
 
         return subselects[name](next, data, options, context);
