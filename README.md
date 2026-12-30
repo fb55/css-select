@@ -142,7 +142,8 @@ All options are optional.
 - `adapter`: The adapter to use when interacting with the backing DOM structure.
   By default it uses the `domutils` module.
 - `context`: The context of the current query. Used to limit the scope of
-  searches. Can be matched directly using the `:scope` pseudo-class.
+  searches. Can be matched directly using the `:scope` pseudo-class. `compile`
+  copies an array: later changes to it don't change what the query matches.
 - `relativeSelector`: By default, selectors are relative to the `context`, which
   means that no parent elements of the context will be matched. (Eg. `a b c`
   with context `b` will never give any results.) If `relativeSelector` is set to

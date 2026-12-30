@@ -1,6 +1,6 @@
 import { falseFunc } from "boolbase";
 import { parse, SelectorType, stringify } from "css-what";
-import { isTag } from "domhandler";
+import { type AnyNode, type Element, isTag } from "domhandler";
 import * as DomUtils from "domutils";
 import { parseDocument } from "htmlparser2";
 import { describe, expect, it, vi } from "vitest";
@@ -172,19 +172,15 @@ describe("sortRules", () => {
         ).toStrictEqual(selectAll("p", document));
     });
 
-    it("reads the context for `:scope` only after an attribute test passed", () => {
-        const [element, other] = parseDocument("<p></p><p></p>").children;
-        let reads = 0;
-        const context = new Proxy([element, other], {
-            get(target, key, receiver) {
-                if (key === "0" || key === "1") reads++;
-                return Reflect.get(target, key, receiver);
-            },
+    it("checks `:scope` only after an attribute test passed", () => {
+        const [element] = parseDocument("<p></p>").children;
+        const equals = vi.fn(Object.is);
+        const query = compile<AnyNode, Element>("[a~=x i]:scope", {
+            adapter: { ...DomUtils, isTag, equals },
+            context: element,
         });
-        const query = compile("[a~=x i]:scope", { context });
 
-        reads = 0;
         expect(query(element)).toBe(false);
-        expect(reads).toBe(0);
+        expect(equals).not.toHaveBeenCalled();
     });
 });
