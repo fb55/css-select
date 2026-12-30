@@ -32,11 +32,18 @@ export const aliases: Record<string, string> = {
     // Forms
 
     // https://html.spec.whatwg.org/multipage/scripting.html#disabled-elements
-    disabled: `:is(
-        :is(button, input, select, textarea, optgroup, option)[disabled],
-        optgroup[disabled] > option,
-        fieldset[disabled]:not(fieldset[disabled] legend:first-of-type *)
-    )`,
+    /*
+     * A control is never a legend, so its own parent needs no legend test.
+     * Tests with a combinator keep their order (the last runs first) and answers.
+     */
+    disabled: `
+        :is(button, input, select, textarea, fieldset):is(
+            [disabled],
+            fieldset[disabled] > *,
+            :not(fieldset > legend:first-of-type):is(fieldset[disabled] > *) *
+        ),
+        :is(optgroup, option)[disabled],
+        optgroup[disabled] > option`,
     enabled:
         ":is(button, input, select, textarea, optgroup, option, fieldset):not(:disabled)",
     checked:
@@ -60,12 +67,12 @@ export const aliases: Record<string, string> = {
     selected:
         "option:is([selected], select:not([multiple]):not(:has(> option[selected])) > :first-of-type)",
 
-    checkbox: "[type=checkbox]",
-    file: "[type=file]",
-    password: "[type=password]",
-    radio: "[type=radio]",
+    checkbox: "input[type=checkbox]",
+    file: "input[type=file]",
+    password: "input[type=password]",
+    radio: "input[type=radio]",
     reset: "[type=reset]",
-    image: "[type=image]",
+    image: "input[type=image]",
     /**
      * A `button` with a missing or invalid `type` is a submit button, unless it
      * has a `command` or `commandfor` attribute or its parent is a `select`.

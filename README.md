@@ -167,7 +167,7 @@ All options are optional.
 #### Custom Adapters
 
 A custom adapter must match the
-[`Adapter` interface](https://github.com/fb55/css-select/blob/master/src/types.ts).
+[`Adapter` interface](https://feedic.com/css-select/interfaces/Adapter.html).
 Tree traversal (`findAll`/`findOne`) is handled internally by css-select using
 the adapter's primitive methods, so adapters only need to implement basic
 operations like `isTag`, `getChildren`, `getParent`, etc.
