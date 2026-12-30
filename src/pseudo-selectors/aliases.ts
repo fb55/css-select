@@ -60,12 +60,12 @@ export const aliases: Record<string, string> = {
     selected:
         "option:is([selected], select:not([multiple]):not(:has(> option[selected])) > :first-of-type)",
 
-    checkbox: "[type=checkbox]",
-    file: "[type=file]",
-    password: "[type=password]",
-    radio: "[type=radio]",
+    checkbox: "input[type=checkbox]",
+    file: "input[type=file]",
+    password: "input[type=password]",
+    radio: "input[type=radio]",
     reset: "[type=reset]",
-    image: "[type=image]",
+    image: "input[type=image]",
     submit: "[type=submit]",
 
     parent: ":not(:empty)",
