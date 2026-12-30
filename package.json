@@ -33,7 +33,7 @@
     },
     "scripts": {
         "build": "tsc -p tsconfig.build.json",
-        "build:docs": "npm run build && node -e \"fs.rmSync('docs', { recursive: true, force: true })\" && typeref",
+        "build:docs": "npm run build -- --declarationMap && node -e \"fs.rmSync('docs', { recursive: true, force: true })\" && typeref",
         "format": "npm run lint:ox -- --fix && npm run format:ox",
         "format:ox": "oxfmt",
         "lint": "npm run lint:ox && npm run lint:ts && npm run format:ox -- --check",
