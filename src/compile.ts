@@ -115,6 +115,10 @@ export function compileToken<Node, ElementNode extends Node>(
                 !xmlMode || lowerCaseTags ? name.toLowerCase() : name,
             ),
         );
+        if (!xmlMode) {
+            // HTML names are lowercase, SVG names such as `clipPath` are not.
+            for (const [{ name }] of token) names.add(name);
+        }
         function isMatch(element: ElementNode): boolean {
             return names.has(adapter.getName(element));
         }

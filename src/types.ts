@@ -103,12 +103,14 @@ export interface Options<Node, ElementNode extends Node> {
      */
     xmlMode?: boolean;
     /**
-     * Lower-case attribute names.
+     * Lower-case attribute names. In HTML, names are also matched as written,
+     * as SVG and MathML names such as `viewBox` keep their case.
      * @default !xmlMode
      */
     lowerCaseAttributeNames?: boolean;
     /**
-     * Lower-case tag names.
+     * Lower-case tag names. In HTML, names are also matched as written, as SVG
+     * and MathML names such as `clipPath` keep their case.
      * @default !xmlMode
      */
     lowerCaseTags?: boolean;
