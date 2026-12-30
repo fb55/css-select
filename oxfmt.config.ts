@@ -5,5 +5,4 @@ export default defineConfig({
     tabWidth: 4,
     sortImports: true,
     sortPackageJson: true,
-    ignorePatterns: ["test/fixtures/"],
 });
