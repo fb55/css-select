@@ -22,18 +22,12 @@ function range(length: number, start: number, step: number): number[] {
 
 describe("API", () => {
     describe("removes duplicates", () => {
-        it("between identical trees", () => {
-            expect(CSSselect.selectAll("div", [dom, dom])).toHaveLength(1);
-        });
-        it("between a superset and subset", () => {
-            expect(
-                CSSselect.selectAll("p", [dom, dom.children[0]]),
-            ).toHaveLength(1);
-        });
-        it("betweeen a subset and superset", () => {
-            expect(
-                CSSselect.selectAll("p", [dom.children[0], dom]),
-            ).toHaveLength(1);
+        it.each([
+            ["identical trees", "div", [dom, dom]],
+            ["a tree and a part of it", "p", [dom, dom.children[0]]],
+            ["a part of a tree and the tree", "p", [dom.children[0], dom]],
+        ])("between %s", (_name, selector, context) => {
+            expect(CSSselect.selectAll(selector, context)).toHaveLength(1);
         });
     });
 

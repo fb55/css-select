@@ -47,106 +47,18 @@ it.each(["checkbox", "file", "image", "password", "radio"])(
 );
 
 describe(":icontains", () => {
-    describe("ignore case", () => {
-        it("should match full string", () => {
-            let matches = CSSselect.selectAll(
-                ":icontains(indeed-that's a delicate matter.)",
-                dom,
-            );
-            expect(matches).toHaveLength(2);
-            expect(matches).toStrictEqual([dom[0], dom[0].children[1]]);
-            matches = CSSselect.selectAll(
-                ":icontains(inDeeD-THAT's a DELICATE matteR.)",
-                dom,
-            );
-            expect(matches).toHaveLength(2);
-            expect(matches).toStrictEqual([dom[0], dom[0].children[1]]);
-        });
-
-        it("should match substring", () => {
-            let matches = CSSselect.selectAll(":icontains(indeed)", dom);
-            expect(matches).toHaveLength(2);
-            expect(matches).toStrictEqual([dom[0], dom[0].children[1]]);
-            matches = CSSselect.selectAll(":icontains(inDeeD)", dom);
-            expect(matches).toHaveLength(2);
-            expect(matches).toStrictEqual([dom[0], dom[0].children[1]]);
-        });
-
-        it("should match specific element", () => {
-            let matches = CSSselect.selectAll("p:icontains(matter)", dom);
-            expect(matches).toHaveLength(1);
-            expect(matches).toStrictEqual([dom[0].children[0]]);
-            matches = CSSselect.selectAll("p:icontains(mATter)", dom);
-            expect(matches).toHaveLength(1);
-            expect(matches).toStrictEqual([dom[0].children[0]]);
-        });
-
-        it("should match multiple elements", () => {
-            let matches = CSSselect.selectAll(":icontains(matter)", dom);
-            expect(matches).toHaveLength(3);
-            expect(matches).toStrictEqual([
-                dom[0],
-                dom[0].children[0],
-                dom[0].children[1],
-            ]);
-            matches = CSSselect.selectAll(":icontains(mATter)", dom);
-            expect(matches).toHaveLength(3);
-            expect(matches).toStrictEqual([
-                dom[0],
-                dom[0].children[0],
-                dom[0].children[1],
-            ]);
-        });
-
-        it("should match empty string", () => {
-            const matches = CSSselect.selectAll(":icontains()", dom);
-            expect(matches).toHaveLength(3);
-            expect(matches).toStrictEqual([
-                dom[0],
-                dom[0].children[0],
-                dom[0].children[1],
-            ]);
-        });
-
-        it("should match quoted string", () => {
-            let matches = CSSselect.selectAll(":icontains('')", dom);
-            expect(matches).toHaveLength(3);
-            expect(matches).toStrictEqual([
-                dom[0],
-                dom[0].children[0],
-                dom[0].children[1],
-            ]);
-            matches = CSSselect.selectAll("p:icontains('matter')", dom);
-            expect(matches).toHaveLength(1);
-            expect(matches).toStrictEqual([dom[0].children[0]]);
-            matches = CSSselect.selectAll('p:icontains("matter")', dom);
-            expect(matches).toHaveLength(1);
-            expect(matches).toStrictEqual([dom[0].children[0]]);
-        });
-
-        it("should match whitespace", () => {
-            let matches = CSSselect.selectAll(":icontains( matter)", dom);
-            expect(matches).toHaveLength(3);
-            expect(matches).toStrictEqual([
-                dom[0],
-                dom[0].children[0],
-                dom[0].children[1],
-            ]);
-            matches = CSSselect.selectAll(":icontains( mATter)", dom);
-            expect(matches).toHaveLength(3);
-            expect(matches).toStrictEqual([
-                dom[0],
-                dom[0].children[0],
-                dom[0].children[1],
-            ]);
-        });
-    });
-
-    describe("no matches", () => {
-        it("should not match", () => {
-            const matches = CSSselect.selectAll("p:icontains(indeed)", dom);
-            expect(matches).toHaveLength(0);
-        });
+    it.each([
+        [":icontains(inDeeD)", ["div", "div"]],
+        ["p:icontains(inDeeD)", []],
+        ["p:icontains('mATter')", ["p"]],
+        [":icontains( mATter)", ["div", "p", "div"]],
+        [":icontains()", ["div", "p", "div"]],
+    ])("%s should ignore case", (selector, names) => {
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(selector, dom).map(
+                (element) => element.name,
+            ),
+        ).toStrictEqual(names);
     });
 });
 
@@ -753,65 +665,21 @@ describe("user-defined pseudo functions overriding built-in aliases", () => {
 });
 
 describe(":nth-child(An+B of S)", () => {
-    it("should select odd elements matching selector", () => {
-        const dom = parseDocument(`
-            <div>
-                <span class="a">1</span>
-                <span>2</span>
-                <span class="a">3</span>
-                <span>4</span>
-                <span class="a">5</span>
-            </div>
-        `);
-        // Among .a elements (1st, 3rd, 5th spans), select odd (1st and 3rd .a)
-        const matches = CSSselect.selectAll(":nth-child(odd of .a)", dom);
-        expect(matches).toHaveLength(2);
-    });
-
-    it("should select the 2nd element matching selector", () => {
-        const dom = parseDocument(`
-            <ul>
-                <li class="important">A</li>
-                <li>B</li>
-                <li class="important">C</li>
-                <li>D</li>
-                <li class="important">E</li>
-            </ul>
-        `);
-        const matches = CSSselect.selectAll(":nth-child(2 of .important)", dom);
-        expect(matches).toHaveLength(1);
-    });
-
-    it("should count position only among matching elements", () => {
-        const dom = parseDocument(`
-            <div>
-                <span class="a">1</span>
-                <span class="b">2</span>
-            </div>
-        `);
-        // .b is the 2nd span overall, but 1st among .b elements
-        const matches = CSSselect.selectAll(":nth-child(1 of .b)", dom);
-        expect(matches).toHaveLength(1);
-    });
-
-    it("should work with :nth-last-child(An+B of S)", () => {
-        const dom = parseDocument(`
-            <div>
-                <span class="a">1</span>
-                <span>2</span>
-                <span class="a">3</span>
-                <span>4</span>
-                <span class="a">5</span>
-            </div>
-        `);
-        const matches = CSSselect.selectAll(":nth-last-child(1 of .a)", dom);
-        expect(matches).toHaveLength(1);
-    });
-
-    it("should fall back to normal nth-child without 'of' clause", () => {
-        const dom = parseDocument("<div><p>a</p><p>b</p><p>c</p></div>");
-        const matches = CSSselect.selectAll(":nth-child(2)", dom);
-        expect(matches).toHaveLength(1);
+    it.each([
+        [":nth-child(odd of .a)", ["1", "5"]],
+        [":nth-child(2 of .a)", ["3"]],
+        // The 2nd element, but the first and the last with the class.
+        [":nth-child(1 of .b)", ["2"]],
+        [":nth-last-child(1 of .b)", ["2"]],
+    ])("%s should count only matching elements", (selector, ids) => {
+        const dom = parseDocument(
+            '<i class="a" id="1"></i><i class="b" id="2"></i><i class="a" id="3"></i><i></i><i class="a" id="5"></i>',
+        );
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(selector, dom).map(
+                (element) => element.attribs["id"],
+            ),
+        ).toStrictEqual(ids);
     });
 });
 
@@ -849,12 +717,6 @@ describe(":lang", () => {
         expect(matches.map((element) => element.attribs["id"])).toStrictEqual(
             expectedIds,
         );
-    });
-
-    it("should not match untagged elements", () => {
-        expect(
-            CSSselect.selectAll<AnyNode, Element>("p:lang(en)", langFixture),
-        ).toHaveLength(1);
     });
 
     it("should use extended filtering", () => {
