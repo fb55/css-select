@@ -1,10 +1,9 @@
 import { SelectorType } from "css-what";
 
-import { attributeRules } from "./attributes.js";
+import { type AttributeOptions, attributeRules } from "./attributes.js";
 import { getElementParent } from "./helpers/querying.js";
 import { compilePseudoSelector } from "./pseudo-selectors/index.js";
 import type {
-    Adapter,
     CompiledQuery,
     InternalOptions,
     InternalSelector,
@@ -13,21 +12,25 @@ import type {
 /**
  * Look for an attribute in lowercase, then as the selector writes it.
  * HTML names are lowercase, SVG and MathML names such as `viewBox` are not.
- * @param adapter - Adapter to read the attributes with.
+ * @param options - Options with the adapter to read the attributes with.
  * @param originalName - Attribute name as written in the selector.
  */
 function withOriginalName<Node, ElementNode extends Node>(
-    adapter: Adapter<Node, ElementNode>,
+    options: InternalOptions<Node, ElementNode>,
     originalName: string,
-): Adapter<Node, ElementNode> {
+): AttributeOptions<Node, ElementNode> {
+    const { adapter, quirksMode } = options;
+
     return {
-        ...adapter,
-        getAttributeValue: (element, lowerName) =>
-            adapter.getAttributeValue(element, lowerName) ??
-            adapter.getAttributeValue(element, originalName),
-        hasAttrib: (element, lowerName) =>
-            adapter.hasAttrib(element, lowerName) ||
-            adapter.hasAttrib(element, originalName),
+        quirksMode,
+        adapter: {
+            getAttributeValue: (element, lowerName) =>
+                adapter.getAttributeValue(element, lowerName) ??
+                adapter.getAttributeValue(element, originalName),
+            hasAttrib: (element, lowerName) =>
+                adapter.hasAttrib(element, lowerName) ||
+                adapter.hasAttrib(element, originalName),
+        },
     };
 }
 
@@ -71,17 +74,14 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             }
 
             let attribute = selector;
-            let ruleOptions = options;
+            let ruleOptions: AttributeOptions<Node, ElementNode> = options;
 
             if (options.lowerCaseAttributeNames ?? !options.xmlMode) {
                 const lowerName = selector.name.toLowerCase();
                 if (lowerName !== selector.name) {
                     attribute = { ...selector, name: lowerName };
                     if (!options.xmlMode) {
-                        ruleOptions = {
-                            ...options,
-                            adapter: withOriginalName(adapter, selector.name),
-                        };
+                        ruleOptions = withOriginalName(options, selector.name);
                     }
                 }
             }

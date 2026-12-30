@@ -112,7 +112,6 @@ export interface Options<Node, ElementNode extends Node> {
     /**
      * Lower-case tag names in selectors. Without `xmlMode`, names are then
      * also matched as written, to find SVG and MathML names such as `clipPath`.
-     * When disabled, names are only matched as written.
      * @default !xmlMode
      */
     lowerCaseTags?: boolean;
