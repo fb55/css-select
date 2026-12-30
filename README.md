@@ -167,7 +167,7 @@ All options are optional.
 #### Custom Adapters
 
 A custom adapter must match the
-[`Adapter` interface](https://github.com/fb55/css-select/blob/master/src/types.ts).
+[`Adapter` interface](https://feedic.com/css-select/interfaces/Adapter.html).
 Tree traversal (`findAll`/`findOne`) is handled internally by css-select using
 the adapter's primitive methods, so adapters only need to implement basic
 operations like `isTag`, `getChildren`, `getParent`, etc.
@@ -298,6 +298,10 @@ _As defined by CSS 4 and / or jQuery._
           elements of type `reset`.
         - [`:radio`](https://api.jquery.com/radio-selector): Selects `input`
           elements of type `radio`.
+        - [`:submit`](https://api.jquery.com/submit-selector): Selects `input`
+          and `button` elements of type `submit`, including `button` elements
+          without a valid `type` unless they have a `command` or `commandfor`
+          attribute or their parent is a `select`.
     - [`:is`](https://developer.mozilla.org/en-US/docs/Web/CSS/:is), as well as
       the aliases
       [`:where`](https://developer.mozilla.org/en-US/docs/Web/CSS/:where), and

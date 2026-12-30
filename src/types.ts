@@ -199,6 +199,8 @@ export interface InternalOptions<
     equals: (a: Node, b: Node) => boolean;
     /** Holds the element `:has()` checks; empty in an argument that is not relative to it. */
     hasAnchor?: Node[];
+    /** Inside a built-in alias: the caller's options, without `context` and `rootFunc`. */
+    callerOptions?: InternalOptions<Node, ElementNode>;
 }
 
 /**

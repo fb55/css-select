@@ -19,8 +19,7 @@
     },
     "files": [
         "dist",
-        "src",
-        "!**/*.spec.ts"
+        "!**/*.map"
     ],
     "type": "module",
     "sideEffects": false,
@@ -34,6 +33,7 @@
     },
     "scripts": {
         "build": "tsc -p tsconfig.build.json",
+        "build:docs": "npm run build -- --declarationMap && node -e \"fs.rmSync('docs', { recursive: true, force: true })\" && typeref",
         "format": "npm run lint:ox -- --fix && npm run format:ox",
         "format:ox": "oxfmt",
         "lint": "npm run lint:ox && npm run lint:ts && npm run format:ox -- --check",
@@ -56,10 +56,17 @@
         "oxfmt": "^0.84.0",
         "oxlint": "^1.99.0",
         "oxlint-tsgolint": "^7.1.2000",
+        "typeref": "^0.5.0",
         "typescript": "~7.1.2",
         "vitest": "^5.1.2"
     },
     "engines": {
         "node": ">=20.19.0"
+    },
+    "typeref": {
+        "entryPoints": [
+            "."
+        ],
+        "shouldDocumentUnexported": true
     }
 }
