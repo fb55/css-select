@@ -12,6 +12,16 @@ const domChilds = dom.children as Element[];
 
 describe("Attributes", () => {
     describe("whitespace-separated values", () => {
+        it.each([
+            ["xx x", 1],
+            ["y\tx\ny", 1],
+            ["y\fx\ry", 1],
+            ["yx xy", 0],
+        ])("should look for whole words in %j", (value, count) => {
+            const document = parseDocument(`<i class="${value}"></i>`);
+            expect(CSSselect.selectAll(".x", document)).toHaveLength(count);
+        });
+
         it("should keep non-CSS whitespace inside a token", () => {
             const token = "foo\u{A0}bar";
             const document = parseDocument(`<i class="${token}"></i>`);
