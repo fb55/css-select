@@ -3,7 +3,7 @@ import { parse, type Selector } from "css-what";
 import getNCheck from "nth-check";
 
 import { compileToken } from "../compile.js";
-import { cacheParentResults } from "../helpers/cache.js";
+import { cacheParentResults, isWeakKey } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { getElementParent } from "../helpers/querying.js";
 import type { CompiledQuery, InternalOptions } from "../types.js";
@@ -158,8 +158,7 @@ function createStopFinder<Node, ElementNode extends Node>({
         node = getElementParent(node, adapter);
 
         while (node !== null && !optionListStops.has(adapter.getName(node))) {
-            // A `WeakMap` can't hold primitive nodes.
-            if (cacheResults !== false && typeof node === "object") {
+            if (cacheResults !== false && isWeakKey(node)) {
                 const stop = stops.get(node);
                 if (stop !== undefined) {
                     node = stop;
