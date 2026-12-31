@@ -6,6 +6,7 @@ import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { getElementParent } from "../helpers/querying.js";
+import { nthOfRegex } from "../helpers/selectors.js";
 import type { CompiledQuery, InternalOptions } from "../types.js";
 
 /**
@@ -32,10 +33,6 @@ function isExtendedFilter(tag: string[], range: string[]): boolean {
 
     return true;
 }
-
-/** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
-// oxlint-disable-next-line typescript/no-inferrable-types -- `isolatedDeclarations` needs the type.
-export const nthOfRegex: RegExp = /^(.+?\s)of\s+(.+)$/is;
 
 /** Unpaired surrogates, which match where a surrogate pair spans elements. */
 const contextualLowercaseRegex = /[\uD800-\uDFFF]/u;

@@ -4,6 +4,7 @@ import { type Selector, SelectorType, type TagSelector } from "css-what";
 import { compileGeneralSelector } from "./general.js";
 import { getElementParent } from "./helpers/querying.js";
 import {
+    canReadContext,
     getQuality,
     hasScopePseudo,
     isTraversal,
@@ -157,6 +158,8 @@ export function compileToken<Node, ElementNode extends Node>(
 
         let next = rootFunction;
         let hasExpensiveSubselector = false;
+        let hasTraversal = false;
+        let isContextDependent = false;
         const hasScope = !isUniversal && rules.some(hasScopePseudo);
 
         for (const rule of rules) {
@@ -167,7 +170,11 @@ export function compileToken<Node, ElementNode extends Node>(
                 finalContext,
                 hasExpensiveSubselector,
                 hasScope,
+                hasTraversal,
+                isContextDependent,
             );
+
+            hasTraversal ||= isTraversal(rule);
 
             if (!isUniversal && getQuality(rule) === 0) {
                 hasExpensiveSubselector = true;
@@ -177,6 +184,9 @@ export function compileToken<Node, ElementNode extends Node>(
             if (next === boolbase.falseFunc) {
                 continue combineLoop;
             }
+
+            isContextDependent ||=
+                !!finalContext && canReadContext(rule, options.pseudos);
         }
 
         hasLiveSiblingAlternative ||= isNextSibling;

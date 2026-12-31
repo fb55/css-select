@@ -5,10 +5,13 @@ import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { findOne, getNextSiblings } from "../helpers/querying.js";
-import { hasScopePseudo, isTraversal } from "../helpers/selectors.js";
+import {
+    hasScopePseudo,
+    isTraversal,
+    nthOfRegex,
+} from "../helpers/selectors.js";
 import type { CompiledQuery, InternalOptions } from "../types.js";
 import { aliases } from "./aliases.js";
-import { nthOfRegex } from "./filters.js";
 
 /** Used as a placeholder for :has. Will be replaced with the actual element. */
 export const PLACEHOLDER_ELEMENT = {};
