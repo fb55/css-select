@@ -43,7 +43,9 @@ export function cacheParentResults<Node, ElementNode extends Node>(
     function addResultToCache(element: ElementNode) {
         const isMatched = isMatch(element);
 
-        resultCache.set(element, isMatched);
+        if (isWeakKey(element)) {
+            resultCache.set(element, isMatched);
+        }
         return isMatched === true;
     }
 

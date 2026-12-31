@@ -225,6 +225,31 @@ describe(":disabled", () => {
         },
     );
 
+    it.each([true, false])(
+        "should match `:has(:disabled)` on an adapter with numeric nodes (relativeSubselectors: %s)",
+        (relativeSubselectors) => {
+            // Node 0 is a div, holding input 1, which is disabled.
+            const adapter: Adapter<number, number> = {
+                isTag: (node): node is number => node >= 0,
+                getAttributeValue: (): undefined => undefined,
+                getChildren: (node) => [[1], []][node],
+                getName: (node) => ["div", "input"][node],
+                getParent: (node) => [null, 0][node],
+                getSiblings: (node) => [node],
+                getText: () => "",
+                hasAttrib: (node) => node === 1,
+                removeSubsets: (nodes) => nodes,
+            };
+
+            expect(
+                CSSselect.selectAll(":has(:disabled)", [0], {
+                    adapter,
+                    relativeSubselectors,
+                }),
+            ).toStrictEqual([0]);
+        },
+    );
+
     it.each(["div", "selectedcontent"])(
         "should read a bounded number of names with functions as nodes in nested %s elements",
         (wrapper) => {
