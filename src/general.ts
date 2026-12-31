@@ -1,6 +1,7 @@
 import { SelectorType } from "css-what";
 
 import { attributeRules } from "./attributes.js";
+import { isWeakKey } from "./helpers/cache.js";
 import { getElementParent } from "./helpers/querying.js";
 import { compilePseudoSelector } from "./pseudo-selectors/index.js";
 import type {
@@ -133,8 +134,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                     if (cached === undefined) {
                         result ??= { matches: false };
                         result.matches = next(current);
-                        // A `WeakMap` can't hold primitive nodes.
-                        if (Object(current) === current) {
+                        if (isWeakKey(current)) {
                             resultCache.set(current, result);
                         }
                         if (result.matches) {
