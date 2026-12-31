@@ -225,6 +225,48 @@ describe(":disabled", () => {
         },
     );
 
+    it.each(["div", "selectedcontent"])(
+        "should read a bounded number of names with functions as nodes in nested %s elements",
+        (wrapper) => {
+            // Node 0 is a select; nodes 1 to n are nested wrappers; the last one holds n options.
+            const n = 100;
+            const nodes = Array.from(
+                { length: 2 * n + 1 },
+                (_, id) => () => id,
+            );
+            let reads = 0;
+            const adapter: Adapter<() => number, () => number> = {
+                isTag: (node): node is () => number => node() >= 0,
+                getAttributeValue: (): undefined => undefined,
+                getChildren: (node) =>
+                    node() < n
+                        ? [nodes[node() + 1]]
+                        : node() === n
+                          ? nodes.slice(n + 1)
+                          : [],
+                getName(node) {
+                    reads++;
+                    return node() === 0
+                        ? "select"
+                        : node() > n
+                          ? "option"
+                          : wrapper;
+                },
+                getParent: (node) =>
+                    node() === 0 ? null : nodes[Math.min(node() - 1, n)],
+                getSiblings: (node) => [node],
+                getText: () => "",
+                hasAttrib: () => false,
+                removeSubsets: (list) => list,
+            };
+
+            expect(
+                CSSselect.selectAll("option:disabled", [nodes[0]], { adapter }),
+            ).toHaveLength(0);
+            expect(reads).toBeLessThan(40 * n);
+        },
+    );
+
     it.each([
         ["nested elements", "input", (n: number) => "<div><input>".repeat(n)],
         [

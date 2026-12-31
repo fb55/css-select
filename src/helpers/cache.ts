@@ -2,6 +2,16 @@ import type { CompiledQuery, InternalOptions } from "../types.js";
 import { getElementParent } from "./querying.js";
 
 /**
+ * Check if a node is an object or a function, so that a `WeakMap` can hold
+ * it. Adapters may have primitive nodes, such as numbers.
+ * @param node - Node to check.
+ * @returns Whether the node is an object or a function.
+ */
+export function isWeakKey(node: unknown): node is object {
+    return Object(node) === node;
+}
+
+/**
  * Some selectors such as `:contains` and (non-relative) `:has` will only be
  * able to match elements if their parents match the selector (as they contain
  * a subset of the elements that the parent contains).

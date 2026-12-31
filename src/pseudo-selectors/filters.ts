@@ -3,7 +3,7 @@ import { parse } from "css-what";
 import getNCheck from "nth-check";
 
 import { compileToken } from "../compile.js";
-import { cacheParentResults } from "../helpers/cache.js";
+import { cacheParentResults, isWeakKey } from "../helpers/cache.js";
 import { copyOptions, getAliasOptions } from "../helpers/options.js";
 import { getElementParent } from "../helpers/querying.js";
 import type { CompiledQuery, InternalOptions } from "../types.js";
@@ -235,7 +235,7 @@ export const filters: Record<string, Filter> = {
                 if (name === "optgroup" || optionListBoundaries.has(name))
                     break;
                 // The parent is not remembered: one step costs less than a lookup.
-                if (walked++ > 0 && isCached && typeof node === "object") {
+                if (walked++ > 0 && isCached && isWeakKey(node)) {
                     const stop = stops.get(node);
                     if (stop !== undefined) {
                         node = stop;
@@ -265,7 +265,7 @@ export const filters: Record<string, Filter> = {
                 stop !== null &&
                 adapter.getName(stop) === "selectedcontent"
             ) {
-                if (isCached && typeof stop === "object") {
+                if (isCached && isWeakKey(stop)) {
                     const cached = contentStops.get(stop);
                     if (cached !== undefined) {
                         stop = cached;
