@@ -156,6 +156,11 @@ describe("sortRules", () => {
         };
 
         expect(compile(":required:hover", { pseudos })).toBe(falseFunc);
+        // The check for the sibling cache runs with a context only.
+        const context = parseDocument("<p></p>");
+        expect(compile(":required:hover", { pseudos }, context)).toBe(
+            falseFunc,
+        );
         expect(required).not.toHaveBeenCalled();
     });
 

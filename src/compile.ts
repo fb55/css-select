@@ -159,10 +159,8 @@ export function compileToken<Node, ElementNode extends Node>(
         let next = rootFunction;
         let hasExpensiveSubselector = false;
         let hasTraversal = false;
+        let isContextDependent = false;
         const hasScope = !isUniversal && rules.some(hasScopePseudo);
-        const isContextDependent =
-            !!finalContext &&
-            rules.some((rule) => canReadContext(rule, options.pseudos));
 
         for (const rule of rules) {
             next = compileGeneralSelector(
@@ -186,6 +184,9 @@ export function compileToken<Node, ElementNode extends Node>(
             if (next === boolbase.falseFunc) {
                 continue combineLoop;
             }
+
+            isContextDependent ||=
+                !!finalContext && canReadContext(rule, options.pseudos);
         }
 
         hasLiveSiblingAlternative ||= isNextSibling;

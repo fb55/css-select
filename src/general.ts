@@ -22,7 +22,7 @@ import type {
  * @param hasExpensiveSubselector - Whether the selector contains expensive subselectors.
  * @param hasScope - Whether the selector contains `:scope`.
  * @param hasTraversal - Whether the selector so far contains a traversal.
- * @param isContextDependent - Whether the selector may read the query context.
+ * @param isContextDependent - Whether the selector so far may read the query context.
  */
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
