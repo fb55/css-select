@@ -11,6 +11,19 @@ const dom = parseDocument(
 const domChilds = dom.children as Element[];
 
 describe("Attributes", () => {
+    it.each(["[data-foo!='']", "[data-foo!='' i]"])(
+        "should match missing and nonempty attributes with %s",
+        (selector) => {
+            const document = parseDocument(
+                '<i></i><i data-foo=""></i><i data-foo="bar"></i>',
+            );
+            expect(CSSselect.selectAll(selector, document)).toStrictEqual([
+                document.children[0],
+                document.children[2],
+            ]);
+        },
+    );
+
     describe("whitespace-separated values", () => {
         it("should keep non-CSS whitespace inside a token", () => {
             const token = "foo\u{A0}bar";

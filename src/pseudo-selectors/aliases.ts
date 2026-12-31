@@ -85,5 +85,5 @@ export const aliases: Record<string, string> = {
 
     button: ":is(button, input[type=button])",
     input: ":is(input, textarea, select, button)",
-    text: "input:is(:not([type!='']), [type=text])",
+    text: "input:is(:not([type]), [type=''], [type=text])",
 };
