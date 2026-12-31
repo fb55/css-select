@@ -16,19 +16,3 @@ export function copyOptions<Node, ElementNode extends Node>(
     if (!options.relativeSubselectors) copied.relativeSelector = false;
     return copied;
 }
-
-/**
- * Create the options for the selector of a built-in alias. It stands for one
- * pseudo-class, so it is kept absolute. A string in `options.pseudos` gets
- * the caller's options, even in one.
- * @param options - The options of the selector that uses the alias.
- */
-export function getAliasOptions<Node, ElementNode extends Node>(
-    options: InternalOptions<Node, ElementNode>,
-): InternalOptions<Node, ElementNode> {
-    return {
-        ...options,
-        relativeSubselectors: false,
-        callerOptions: options.callerOptions ?? copyOptions(options),
-    };
-}

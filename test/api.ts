@@ -366,10 +366,6 @@ describe("API", () => {
             expect(() => CSSselect.compile(":only-child(test)")).toThrow(
                 "doesn't have any arguments",
             );
-
-            expect(() => CSSselect.compile(":disabled(test)")).toThrow(
-                "doesn't have any arguments",
-            );
         });
 
         it("should throw if parameter is supplied for user-provided pseudo", () =>

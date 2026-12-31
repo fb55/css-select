@@ -1,10 +1,10 @@
 import * as boolbase from "boolbase";
-import { parse } from "css-what";
+import { parse, type Selector } from "css-what";
 import getNCheck from "nth-check";
 
 import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
-import { copyOptions, getAliasOptions } from "../helpers/options.js";
+import { copyOptions } from "../helpers/options.js";
 import { getElementParent } from "../helpers/querying.js";
 import type { CompiledQuery, InternalOptions } from "../types.js";
 
@@ -41,38 +41,6 @@ export const nthOfRegex: RegExp = /^(.+?\s)of\s+(.+)$/is;
 const contextualLowercaseRegex = /[\uD800-\uDFFF]/u;
 /** Surrogates, of which a descendant can read one without its pair. */
 const contextualTextRegex = /[\uD800-\uDFFF]/;
-
-/**
- * Controls that are disabled by their own attribute or by a fieldset.
- * `:disabled` adds options and optgroups, which follow the nearest select.
- *
- * A control is never a legend, so its own parent needs no legend test.
- * Tests with a combinator keep their order (the last runs first) and answers.
- * @see {@link https://html.spec.whatwg.org/multipage/form-control-infrastructure.html#concept-fe-disabled}
- */
-const disabledControl = `
-    :is(button, input, select, textarea, fieldset):is(
-        [disabled],
-        fieldset[disabled] > *,
-        :not(fieldset > legend:first-of-type):is(fieldset[disabled] > *) *
-    )`;
-
-/**
- * Elements whose descendants are not in a `select`'s list of options. Neither
- * are those of an `optgroup` inside another one. Adapters give tag names
- * only, so `svg` and `math` keep their `option` elements out.
- * @see {@link https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list}
- */
-const optionListBoundaries = new Set([
-    "datalist",
-    "hr",
-    "math",
-    "option",
-    "select",
-    "selectedcontent",
-    "svg",
-    "template",
-]);
 
 /** A pre-compiled pseudo filter. The argument comes last, so `length` tells if it is read. */
 export type Filter = <Node, ElementNode extends Node>(
@@ -146,6 +114,117 @@ function compileNth(
 }
 
 /**
+ * Elements that decide which `select` or `optgroup` the options in them belong
+ * to. Adapters give tag names only, so `svg` and `math` keep theirs out.
+ * @see {@link https://html.spec.whatwg.org/multipage/form-elements.html#option-element-nearest-ancestor-select}
+ */
+const optionListStops = new Set([
+    "datalist",
+    "hr",
+    "math",
+    "optgroup",
+    "option",
+    "select",
+    "selectedcontent",
+    "svg",
+    "template",
+]);
+
+/**
+ * Create a function that finds the nearest of `optionListStops` above an
+ * element. Unless `cacheResults` is off, it remembers the answer for the
+ * elements above the parent, so options that share them walk them once.
+ * @param options - Options that control this operation.
+ * @param options.adapter - Adapter implementation used for DOM operations.
+ * @param options.cacheResults - Whether to remember answers.
+ */
+function createStopFinder<Node, ElementNode extends Node>({
+    adapter,
+    cacheResults,
+}: InternalOptions<Node, ElementNode>): (
+    element: ElementNode,
+) => ElementNode | null {
+    const stops = new WeakMap<object, ElementNode | null>();
+
+    return function getStop(element) {
+        let node = getElementParent(element, adapter);
+
+        // Most options are children of the element to find.
+        if (node === null || optionListStops.has(adapter.getName(node))) {
+            return node;
+        }
+
+        const passed: object[] = [];
+        node = getElementParent(node, adapter);
+
+        while (node !== null && !optionListStops.has(adapter.getName(node))) {
+            // A `WeakMap` can't hold primitive nodes.
+            if (cacheResults !== false && typeof node === "object") {
+                const stop = stops.get(node);
+                if (stop !== undefined) {
+                    node = stop;
+                    break;
+                }
+                passed.push(node);
+            }
+            node = getElementParent(node, adapter);
+        }
+
+        for (const ancestor of passed) stops.set(ancestor, node);
+        return node;
+    };
+}
+
+/**
+ * Compile the `:disabled` alias. An `option` or `optgroup` without a `disabled`
+ * attribute is as disabled as its `select`, and an `option` is disabled in a
+ * disabled `optgroup`. All other elements are tested themselves.
+ * @param next - Matcher to run after this matcher succeeds.
+ * @param alias - Selector for the elements that are disabled themselves.
+ * @param options - Options that control this operation.
+ * @param context - Context nodes used to scope selector matching.
+ * @see {@link https://html.spec.whatwg.org/multipage/semantics-other.html#concept-element-disabled}
+ */
+export function followSelect<Node, ElementNode extends Node>(
+    next: CompiledQuery<ElementNode>,
+    alias: Selector[][],
+    options: InternalOptions<Node, ElementNode>,
+    context: Node[] | undefined,
+): CompiledQuery<ElementNode> {
+    const { adapter } = options;
+    const getStop = createStopFinder(options);
+    const isDisabled = compileToken(alias, copyOptions(options), context);
+
+    return (element) => {
+        const name = adapter.getName(element);
+        let control: ElementNode | null = element;
+
+        if (
+            (name === "option" || name === "optgroup") &&
+            !adapter.hasAttrib(element, "disabled")
+        ) {
+            control = getStop(element);
+
+            if (
+                name === "option" &&
+                control !== null &&
+                adapter.getName(control) === "optgroup"
+            ) {
+                if (adapter.hasAttrib(control, "disabled"))
+                    return next(element);
+                control = getStop(control);
+            }
+
+            if (control === null || adapter.getName(control) !== "select") {
+                return false;
+            }
+        }
+
+        return isDisabled(control) && next(element);
+    };
+}
+
+/**
  * Pre-compiled pseudo filters.
  */
 export const filters: Record<string, Filter> = {
@@ -184,142 +263,6 @@ export const filters: Record<string, Filter> = {
     "nth-last-child": compileNth(true, false),
     "nth-of-type": compileNth(false, true),
     "nth-last-of-type": compileNth(true, true),
-
-    /**
-     * `:disabled` matches the elements that are actually disabled: controls by
-     * their own attribute or a fieldset, optgroups by their own attribute or
-     * their select, and options also by the nearest optgroup above them.
-     * @param next - Matcher to run after this matcher succeeds.
-     * @param options - Options that control this operation.
-     * @param context - Context nodes used to scope selector matching.
-     * @param data - Argument, which `:disabled` does not take. The default keeps
-     * it out of `length`, so `:disabled` alone does not ask for one.
-     * @see {@link https://html.spec.whatwg.org/multipage/semantics-other.html#concept-element-disabled}
-     */
-    disabled<Node, ElementNode extends Node>(
-        next: CompiledQuery<ElementNode>,
-        options: InternalOptions<Node, ElementNode>,
-        context: Node[] | undefined,
-        data: string | null = null,
-    ): CompiledQuery<ElementNode> {
-        if (data != null) {
-            throw new Error("Pseudo disabled doesn't have any arguments");
-        }
-
-        const { adapter, cacheResults } = options;
-        // The nearest `select`, `optgroup` or boundary above each element walked past.
-        const stops = new WeakMap<object, ElementNode | null>();
-        // The nearest of them above each `selectedcontent` that is not another one.
-        const contentStops = new WeakMap<object, ElementNode | null>();
-        const isCached = cacheResults !== false;
-        const isDisabledControl = compileToken<Node, ElementNode>(
-            parse(disabledControl),
-            copyOptions(getAliasOptions(options)),
-            context,
-        );
-
-        /**
-         * Finds the nearest `select`, `optgroup` or boundary above an element.
-         * Cached queries remember it for every element on the way, so options
-         * that share ancestors walk them once.
-         * @param element - Element to start above.
-         * @returns The element found, or `null` at the root.
-         */
-        function getStop(element: ElementNode): ElementNode | null {
-            const path: object[] = [];
-            let node = getElementParent(element, adapter);
-            let walked = 0;
-
-            while (node !== null) {
-                const name = adapter.getName(node);
-                if (name === "optgroup" || optionListBoundaries.has(name))
-                    break;
-                // The parent is not remembered: one step costs less than a lookup.
-                if (walked++ > 0 && isCached && typeof node === "object") {
-                    const stop = stops.get(node);
-                    if (stop !== undefined) {
-                        node = stop;
-                        break;
-                    }
-                    path.push(node);
-                }
-                node = getElementParent(node, adapter);
-            }
-
-            for (const ancestor of path) stops.set(ancestor, node);
-            return node;
-        }
-
-        /**
-         * Finds what `getStop` finds above a `selectedcontent`, skipping the
-         * other `selectedcontent` elements on the way. Cached queries remember
-         * it for each of them, so nested ones are walked once.
-         * @param content - `selectedcontent` element to start at.
-         * @returns The element found, or `null` at the root.
-         */
-        function getContentStop(content: ElementNode): ElementNode | null {
-            const path: object[] = [];
-            let stop: ElementNode | null = content;
-
-            while (
-                stop !== null &&
-                adapter.getName(stop) === "selectedcontent"
-            ) {
-                if (isCached && typeof stop === "object") {
-                    const cached = contentStops.get(stop);
-                    if (cached !== undefined) {
-                        stop = cached;
-                        break;
-                    }
-                    path.push(stop);
-                }
-                stop = getStop(stop);
-            }
-
-            for (const passed of path) contentStops.set(passed, stop);
-            return stop;
-        }
-
-        return function isDisabled(element) {
-            const name = adapter.getName(element);
-
-            if (name !== "option" && name !== "optgroup") {
-                return isDisabledControl(element) && next(element);
-            }
-
-            if (adapter.hasAttrib(element, "disabled")) return next(element);
-
-            let select = getStop(element);
-            let isInList = true;
-
-            if (name === "option") {
-                // `selectedcontent` takes an option out of the list, but not from under its `optgroup`.
-                if (
-                    select !== null &&
-                    adapter.getName(select) === "selectedcontent"
-                ) {
-                    isInList = false;
-                    select = getContentStop(select);
-                }
-
-                // An option's select is above it, or above its `optgroup`.
-                if (select !== null && adapter.getName(select) === "optgroup") {
-                    if (adapter.hasAttrib(select, "disabled")) {
-                        return next(element);
-                    }
-                    select = getStop(select);
-                }
-            }
-
-            // Of the elements a walk can stop at, only a `select` is a control.
-            return (
-                isInList &&
-                select !== null &&
-                isDisabledControl(select) &&
-                next(element)
-            );
-        };
-    },
 
     // TODO determine the actual root element
     root(next, { adapter }) {

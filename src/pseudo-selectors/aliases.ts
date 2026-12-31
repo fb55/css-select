@@ -31,6 +31,18 @@ export const aliases: Record<string, string> = {
 
     // Forms
 
+    // https://html.spec.whatwg.org/multipage/scripting.html#disabled-elements
+    /*
+     * A control is never a legend, so its own parent needs no legend test.
+     * Tests with a combinator keep their order (the last runs first) and answers.
+     * `followSelect` tests an option or optgroup on the select it belongs to.
+     */
+    disabled: `
+        :is(button, input, select, textarea, fieldset, optgroup, option):is(
+            [disabled],
+            fieldset[disabled] > *,
+            :not(fieldset > legend:first-of-type):is(fieldset[disabled] > *) *
+        )`,
     enabled:
         ":is(button, input, select, textarea, optgroup, option, fieldset):not(:disabled)",
     checked:
