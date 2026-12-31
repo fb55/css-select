@@ -73,7 +73,12 @@ export const aliases: Record<string, string> = {
     radio: "input[type=radio]",
     reset: "[type=reset]",
     image: "input[type=image]",
-    submit: "[type=submit]",
+    /**
+     * A `button` with a missing or invalid `type` is a submit button, unless it
+     * has a `command` or `commandfor` attribute or its parent is a `select`.
+     * @see {@link https://html.spec.whatwg.org/multipage/form-elements.html#attr-button-type}
+     */
+    submit: ":is(input, button)[type=submit i], button:not([type=reset i], [type=button i], [command], [commandfor], select > *)",
 
     parent: ":not(:empty)",
     header: ":is(h1, h2, h3, h4, h5, h6)",
