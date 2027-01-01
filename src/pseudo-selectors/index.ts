@@ -15,6 +15,7 @@
 
 import { type PseudoSelector, parse } from "css-what";
 
+import { copyOptions } from "../helpers/options.js";
 import type { CompiledQuery, InternalOptions } from "../types.js";
 import { aliases } from "./aliases.js";
 import { filters } from "./filters.js";
@@ -65,7 +66,20 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
 
         // The alias has to be parsed here, to make sure options are respected.
         const alias = parse(stringPseudo);
-        return subselects["is"](next, alias, options, context);
+        /*
+         * A built-in alias stands for one pseudo-class: keep it absolute.
+         * A string in `options.pseudos` gets the caller's options, even in one.
+         */
+        const aliasOptions =
+            userPseudo === undefined
+                ? {
+                      ...options,
+                      relativeSubselectors: false,
+                      callerOptions:
+                          options.callerOptions ?? copyOptions(options),
+                  }
+                : (options.callerOptions ?? options);
+        return subselects["is"](next, alias, aliasOptions, context);
     }
 
     if (
