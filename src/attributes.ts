@@ -17,6 +17,7 @@ function escapeRegex(value: string): string {
 
 function isWhitespace(code: number | undefined): boolean {
     return (
+        // Space, tab, line feed, form feed and carriage return.
         code === 32 || code === 9 || code === 10 || code === 12 || code === 13
     );
 }
