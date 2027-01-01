@@ -761,6 +761,11 @@ describe("API", () => {
                 }),
             ).toHaveLength(0);
             expect(
+                CSSselect.selectAll("linearGradient, b, i", mixedCaseDom, {
+                    lowerCaseTags: false,
+                }),
+            ).toHaveLength(1);
+            expect(
                 CSSselect.selectAll("svg:has(linearGradient)", mixedCaseDom, {
                     xmlMode: false,
                     lowerCaseTags: false,
