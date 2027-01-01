@@ -79,8 +79,8 @@ const is: Subselect = (next, token, options, context) => {
 
     return compiledToken === boolbase.trueFunc
         ? next
-        : compiledToken === boolbase.falseFunc
-          ? boolbase.falseFunc
+        : compiledToken === boolbase.falseFunc || next === boolbase.trueFunc
+          ? compiledToken
           : (element) => compiledToken(element) && next(element);
 };
 
@@ -103,7 +103,9 @@ export const subselects: Record<string, Subselect> = {
             ? next
             : compiledToken === boolbase.trueFunc
               ? boolbase.falseFunc
-              : (element) => !compiledToken(element) && next(element);
+              : next === boolbase.trueFunc
+                ? (element) => !compiledToken(element)
+                : (element) => !compiledToken(element) && next(element);
     },
     has<Node, ElementNode extends Node>(
         next: CompiledQuery<ElementNode>,
