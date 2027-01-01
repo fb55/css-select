@@ -880,8 +880,78 @@ describe(":lang", () => {
             xmlMode: true,
         });
         expect(
-            CSSselect.selectAll<AnyNode, Element>(":lang(ja)", dom),
+            CSSselect.selectAll<AnyNode, Element>(":lang(ja)", dom, {
+                xmlMode: true,
+            }),
         ).toHaveLength(2);
+    });
+
+    // What Chromium and Firefox match.
+    it.each([
+        // [markup, language of `#t` within `<html lang="en">`]
+        ['<p id="t" xml:lang="fr">', "en"],
+        ['<p id="t" xml:lang="">', "en"],
+        ['<p id="t" lang="">', undefined],
+        ['<p id="t" lang="" xml:lang="fr">', undefined],
+        ['<svg id="t" lang="de" xml:lang="">', undefined],
+        ['<svg xml:lang="fr"><title><b id="t" xml:lang="de">', "fr"],
+        [
+            '<svg xml:lang="de"><foreignObject><p lang="fr"><b id="t" xml:lang="de">',
+            "fr",
+        ],
+        ['<SVG><mtext lang="de"><text id="t" xml:lang="fr">', "fr"],
+        ['<math xml:lang="fr"><mi><b id="t" xml:lang="de">', "fr"],
+        ['<math xml:lang="fr"><MTEXT><p id="t" xml:lang="de">', "fr"],
+        ['<math><mi><MGLYPH id="t" xml:lang="fr">', "fr"],
+        ['<math><mtext><malignmark id="t" xml:lang="fr">', "fr"],
+        [
+            '<MATH><annotation-xml encoding="title"><desc lang="de"><ci id="t" xml:lang="fr">',
+            "fr",
+        ],
+        ['<math><annotation-xml><svg><desc><p id="t" xml:lang="fr">', "en"],
+        [
+            '<math xml:lang="fr"><annotation-xml encoding="text/html"><p id="t" xml:lang="de">',
+            "fr",
+        ],
+        [
+            '<math xml:lang="fr"><ANNOTATION-XML encoding="Application/XHTML+XML"><p id="t" xml:lang="de">',
+            "fr",
+        ],
+    ])("should find the language of %s as browsers do", (markup, expected) => {
+        // `lowerCaseTags: false` keeps the case of names, such as `foreignObject` or `SVG`.
+        for (const lowerCaseTags of [true, false]) {
+            const dom = parseDocument(`<html lang="en"><body>${markup}`, {
+                lowerCaseTags,
+            });
+            const languages = ["en", "de", "fr"].filter(
+                (language) =>
+                    CSSselect.selectOne(`#t:lang(${language})`, dom) !== null,
+            );
+            expect(languages).toStrictEqual(expected ? [expected] : []);
+        }
+    });
+
+    it("should prefer xml:lang with `xmlMode`", () => {
+        const options = { xmlMode: true };
+        const dom = parseDocument('<a lang="de" xml:lang="fr"/>', options);
+        expect(CSSselect.selectAll(":lang(fr)", dom, options)).toHaveLength(1);
+    });
+
+    it("should support adapters with numbers as nodes", () => {
+        // 0 is an `svg` element, 1 its child.
+        const adapter: Adapter<number, number> = {
+            isTag: (_node): _node is number => true,
+            getName: (node) => (node === 0 ? "svg" : "text"),
+            getParent: (node) => (node === 0 ? null : 0),
+            getChildren: (node) => (node === 0 ? [1] : []),
+            getSiblings: (node) => [node],
+            getAttributeValue: (node, name) =>
+                node === 1 && name === "xml:lang" ? "fr" : undefined,
+            hasAttrib: (node, name) => node === 1 && name === "xml:lang",
+            removeSubsets: (nodes) => nodes,
+            getText: () => "",
+        };
+        expect(CSSselect.selectAll(":lang(fr)", [0], { adapter })).toEqual([1]);
     });
 });
 

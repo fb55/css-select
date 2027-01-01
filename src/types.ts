@@ -98,7 +98,10 @@ export interface Adapter<Node, ElementNode extends Node> {
  */
 export interface Options<Node, ElementNode extends Node> {
     /**
-     * When enabled, tag names will be case-sensitive.
+     * When enabled, tag names will be case-sensitive, and `:lang()` reads
+     * `xml:lang` on every element. Without it, `xml:lang` counts only on
+     * SVG/MathML elements, as in HTML documents. Enable this for documents
+     * that were parsed as XML.
      * @default false
      */
     xmlMode?: boolean;

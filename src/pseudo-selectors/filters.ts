@@ -6,7 +6,7 @@ import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { getElementParent } from "../helpers/querying.js";
-import type { CompiledQuery, InternalOptions } from "../types.js";
+import type { Adapter, CompiledQuery, InternalOptions } from "../types.js";
 
 /**
  * RFC 4647 extended filtering with pre-split subtags.
@@ -31,6 +31,66 @@ function isExtendedFilter(tag: string[], range: string[]): boolean {
     }
 
     return true;
+}
+
+/**
+ * Find the language of an element.
+ * @param element - Element to find the language of.
+ * @param adapter - Adapter implementation used for DOM operations.
+ * @param xmlMode - Whether `xml:lang` counts on every element, not only on SVG/MathML.
+ */
+function getLanguage<Node, ElementNode extends Node>(
+    element: ElementNode,
+    adapter: Adapter<Node, ElementNode>,
+    xmlMode: boolean | undefined,
+): string | undefined {
+    let node: ElementNode | null = element;
+    // The language if `node` is an HTML, SVG or MathML element, which only its ancestors can tell.
+    let html: string | undefined;
+    let svg: string | undefined;
+    let math: string | undefined;
+
+    while (node !== null) {
+        const xmlLang = adapter.getAttributeValue(node, "xml:lang");
+        const lang = adapter.getAttributeValue(node, "lang");
+
+        if (xmlMode || (xmlLang == null && svg == null && math == null)) {
+            const value = xmlLang ?? lang;
+            if (value != null) return value;
+            node = getElementParent(node, adapter);
+            continue;
+        }
+
+        html ??= lang;
+        svg ??= xmlLang ?? lang;
+        math ??= xmlLang ?? lang;
+
+        // Some parsers keep the case of names.
+        const name = adapter.getName(node).toLowerCase();
+        if (name === "svg") html = svg;
+        if (name === "math") html = math;
+        if (html != null && html === svg && html === math) return html;
+
+        node = getElementParent(node, adapter);
+        if (node === null) break;
+
+        // These SVG and MathML elements have HTML children.
+        const parentName = adapter.getName(node).toLowerCase();
+        if (/^(?:foreignobject|desc|title)$/.test(parentName)) svg = html;
+        if (
+            parentName === "annotation-xml"
+                ? name === "svg" ||
+                  /^(?:text\/html|application\/xhtml\+xml)$/i.test(
+                      adapter.getAttributeValue(node, "encoding") ?? "",
+                  )
+                : /^(?:m[inos]|mtext)$/.test(parentName) &&
+                  !/^(?:mglyph|malignmark)$/.test(name)
+        ) {
+            math = html;
+        }
+    }
+
+    return html;
 }
 
 /** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
@@ -179,7 +239,7 @@ export const filters: Record<string, Filter> = {
         return (element) => context.includes(element) && next(element);
     },
 
-    lang(next, { adapter }, _context, code) {
+    lang(next, { adapter, xmlMode }, _context, code) {
         const ranges = code
             .split(",")
             .map((r) => r.trim())
@@ -192,29 +252,16 @@ export const filters: Record<string, Filter> = {
             );
 
         return function lang(element) {
-            let node: typeof element | null = element;
+            const value = getLanguage(element, adapter, xmlMode);
 
-            while (node != null) {
-                const value =
-                    adapter.getAttributeValue(node, "xml:lang") ??
-                    adapter.getAttributeValue(node, "lang");
-
-                if (value != null) {
-                    if (!value) {
-                        return ranges.some((r) => r[0] === "") && next(element);
-                    }
-
-                    const tag = value.toLowerCase().split("-");
-                    return (
-                        ranges.some((r) => isExtendedFilter(tag, r)) &&
-                        next(element)
-                    );
-                }
-
-                node = getElementParent(node, adapter);
+            if (!value) {
+                return ranges.some((r) => r[0] === "") && next(element);
             }
 
-            return ranges.some((r) => r[0] === "") && next(element);
+            const tag = value.toLowerCase().split("-");
+            return (
+                ranges.some((r) => isExtendedFilter(tag, r)) && next(element)
+            );
         };
     },
 
