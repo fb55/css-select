@@ -41,7 +41,7 @@ export function inSearch<T>(id: number, run: () => T): T {
  * @param node - Node to check.
  */
 export function isObject(node: unknown): node is object {
-    return typeof node === "object" && node !== null;
+    return Object(node) === node;
 }
 
 /**

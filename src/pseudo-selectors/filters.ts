@@ -1,11 +1,12 @@
 import * as boolbase from "boolbase";
-import { parse } from "css-what";
+import { parse, type Selector } from "css-what";
 import getNCheck from "nth-check";
 
 import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { getElementParent } from "../helpers/querying.js";
+import { isObject } from "../helpers/search.js";
 import type { CompiledQuery, InternalOptions } from "../types.js";
 
 /**
@@ -110,6 +111,116 @@ function compileNth(
             }
             return nthCheck(pos) && next(element);
         };
+    };
+}
+
+/**
+ * Elements that decide which `select` or `optgroup` the options in them belong
+ * to. Adapters give tag names only, so `svg` and `math` keep theirs out.
+ * @see {@link https://html.spec.whatwg.org/multipage/form-elements.html#option-element-nearest-ancestor-select}
+ */
+const optionListStops = new Set([
+    "datalist",
+    "hr",
+    "math",
+    "optgroup",
+    "option",
+    "select",
+    "selectedcontent",
+    "svg",
+    "template",
+]);
+
+/**
+ * Create a function that finds the nearest of `optionListStops` above an
+ * element. Unless `cacheResults` is off, it remembers the answer for the
+ * elements above the parent, so options that share them walk them once.
+ * @param options - Options that control this operation.
+ * @param options.adapter - Adapter implementation used for DOM operations.
+ * @param options.cacheResults - Whether to remember answers.
+ */
+function createStopFinder<Node, ElementNode extends Node>({
+    adapter,
+    cacheResults,
+}: InternalOptions<Node, ElementNode>): (
+    element: ElementNode,
+) => ElementNode | null {
+    const stops = new WeakMap<object, ElementNode | null>();
+
+    return function getStop(element) {
+        let node = getElementParent(element, adapter);
+
+        // Most options are children of the element to find.
+        if (node === null || optionListStops.has(adapter.getName(node))) {
+            return node;
+        }
+
+        const passed: object[] = [];
+        node = getElementParent(node, adapter);
+
+        while (node !== null && !optionListStops.has(adapter.getName(node))) {
+            if (cacheResults !== false && isObject(node)) {
+                const stop = stops.get(node);
+                if (stop !== undefined) {
+                    node = stop;
+                    break;
+                }
+                passed.push(node);
+            }
+            node = getElementParent(node, adapter);
+        }
+
+        for (const ancestor of passed) stops.set(ancestor, node);
+        return node;
+    };
+}
+
+/**
+ * Compile the `:disabled` alias. An `option` or `optgroup` without a `disabled`
+ * attribute is as disabled as its `select`, and an `option` is disabled in a
+ * disabled `optgroup`. All other elements are tested themselves.
+ * @param next - Matcher to run after this matcher succeeds.
+ * @param alias - Selector for the elements that are disabled themselves.
+ * @param options - Options that control this operation.
+ * @param context - Context nodes used to scope selector matching.
+ * @see {@link https://html.spec.whatwg.org/multipage/semantics-other.html#concept-element-disabled}
+ */
+export function followSelect<Node, ElementNode extends Node>(
+    next: CompiledQuery<ElementNode>,
+    alias: Selector[][],
+    options: InternalOptions<Node, ElementNode>,
+    context: Node[] | undefined,
+): CompiledQuery<ElementNode> {
+    const { adapter } = options;
+    const getStop = createStopFinder(options);
+    const isDisabled = compileToken(alias, copyOptions(options), context);
+
+    return (element) => {
+        const name = adapter.getName(element);
+        let control: ElementNode | null = element;
+
+        if (
+            (name === "option" || name === "optgroup") &&
+            !adapter.hasAttrib(element, "disabled")
+        ) {
+            control = getStop(element);
+
+            if (
+                name === "option" &&
+                control !== null &&
+                adapter.getName(control) === "optgroup"
+            ) {
+                if (adapter.hasAttrib(control, "disabled"))
+                    return next(element);
+                control = getStop(control);
+            }
+
+            if (control === null || adapter.getName(control) !== "select") {
+                return false;
+            }
+        }
+
+        return isDisabled(control) && next(element);
     };
 }
 

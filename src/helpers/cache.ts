@@ -1,5 +1,6 @@
 import type { CompiledQuery, InternalOptions } from "../types.js";
 import { getElementParent } from "./querying.js";
+import { isObject } from "./search.js";
 
 /**
  * Some selectors such as `:contains` and (non-relative) `:has` will only be
@@ -33,7 +34,9 @@ export function cacheParentResults<Node, ElementNode extends Node>(
     function addResultToCache(element: ElementNode) {
         const isMatched = isMatch(element);
 
-        resultCache.set(element, isMatched);
+        if (isObject(element)) {
+            resultCache.set(element, isMatched);
+        }
         return isMatched === true;
     }
 

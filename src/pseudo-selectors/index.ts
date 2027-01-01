@@ -18,7 +18,7 @@ import { type PseudoSelector, parse } from "css-what";
 import { copyOptions } from "../helpers/options.js";
 import type { CompiledQuery, InternalOptions } from "../types.js";
 import { aliases } from "./aliases.js";
-import { filters } from "./filters.js";
+import { filters, followSelect } from "./filters.js";
 import { pseudos, verifyPseudoArguments } from "./pseudos.js";
 import { subselects } from "./subselects.js";
 
@@ -79,7 +79,11 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
                           options.callerOptions ?? copyOptions(options),
                   }
                 : (options.callerOptions ?? options);
-        return subselects["is"](next, alias, aliasOptions, context);
+        const compileAlias =
+            name === "disabled" && userPseudo === undefined
+                ? followSelect
+                : subselects["is"];
+        return compileAlias(next, alias, aliasOptions, context);
     }
 
     if (
