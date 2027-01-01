@@ -42,6 +42,26 @@ const contextualLowercaseRegex = /[\uD800-\uDFFF]/u;
 /** Surrogates, of which a descendant can read one without its pair. */
 const contextualTextRegex = /[\uD800-\uDFFF]/;
 
+/** The leading digits of an HTML non-negative integer, such as `size`. */
+const nonNegativeIntegerRegex = /^[\t\n\f\r ]*\+?(\d+)/;
+
+/**
+ * Elements whose descendants are not in a `select`'s list of options. Neither
+ * are those of an `optgroup` inside another one. Adapters give tag names
+ * only, so `svg` and `math` keep their `option` elements out.
+ * @see {@link https://html.spec.whatwg.org/multipage/form-elements.html#concept-select-option-list}
+ */
+const optionListBoundaries = new Set([
+    "datalist",
+    "hr",
+    "math",
+    "option",
+    "select",
+    "selectedcontent",
+    "svg",
+    "template",
+]);
+
 /** A pre-compiled pseudo filter. The argument comes last, so `length` tells if it is read. */
 export type Filter = <Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -152,6 +172,154 @@ export const filters: Record<string, Filter> = {
     "nth-last-child": compileNth(true, false),
     "nth-of-type": compileNth(false, true),
     "nth-last-of-type": compileNth(true, true),
+
+    /**
+     * `:selected` matches the option elements that are selected when the page
+     * loads: those with the `selected` attribute, except that a `select`
+     * without `multiple` selects only the last of them, or, if it has none and
+     * shows one row, its first option that is not disabled.
+     * @param next - Matcher to run after this matcher succeeds.
+     * @param options - Options that control this operation.
+     * @param _context - Not used.
+     * @param data - Argument, which `:selected` does not take. The default keeps
+     * it out of `length`, so `:selected` alone does not ask for one.
+     * @see {@link https://html.spec.whatwg.org/multipage/form-elements.html#selectedness-setting-algorithm}
+     */
+    selected<Node, ElementNode extends Node>(
+        next: CompiledQuery<ElementNode>,
+        options: InternalOptions<Node, ElementNode>,
+        _context: Node[] | undefined,
+        data: string | null = null,
+    ): CompiledQuery<ElementNode> {
+        if (data != null) {
+            throw new Error("Pseudo selected doesn't have any arguments");
+        }
+
+        const { adapter, equals, cacheResults } = options;
+        const selectedOptions = new WeakMap<object, ElementNode | null>();
+        // The nearest `select`, `optgroup` or boundary above each element walked past.
+        const stops = new WeakMap<object, ElementNode | null>();
+        const isCached = cacheResults !== false;
+
+        /**
+         * Finds the nearest `select`, `optgroup` or boundary above an element.
+         * Cached queries remember it for every element on the way, so options
+         * that share ancestors walk them once.
+         * @param element - Element to start above.
+         * @returns The element found, or `null` at the root.
+         */
+        function getStop(element: ElementNode): ElementNode | null {
+            const path: object[] = [];
+            let node = getElementParent(element, adapter);
+            let walked = 0;
+
+            while (node !== null) {
+                const name = adapter.getName(node);
+                if (name === "optgroup" || optionListBoundaries.has(name))
+                    break;
+                // The parent is not remembered: one step costs less than a lookup.
+                if (walked++ > 0 && isCached && typeof node === "object") {
+                    const stop = stops.get(node);
+                    if (stop !== undefined) {
+                        node = stop;
+                        break;
+                    }
+                    path.push(node);
+                }
+                node = getElementParent(node, adapter);
+            }
+
+            for (const ancestor of path) stops.set(ancestor, node);
+            return node;
+        }
+
+        function getSelectedOption(select: ElementNode): ElementNode | null {
+            let selected: ElementNode | null = null;
+            let firstEnabled: ElementNode | null = null;
+            let group: ElementNode | null = null;
+            let groupDepth = 0;
+            // The child lists being read, the next index in each, and the open `optgroup`.
+            const lists = [adapter.getChildren(select)];
+            const indices = [0];
+
+            while (lists.length > 0) {
+                const depth = lists.length - 1;
+
+                if (indices[depth] >= lists[depth].length) {
+                    lists.pop();
+                    indices.pop();
+                    if (lists.length === groupDepth) group = null;
+                    continue;
+                }
+
+                const node = lists[depth][indices[depth]++];
+
+                if (!adapter.isTag(node)) continue;
+
+                const name = adapter.getName(node);
+
+                if (name === "option") {
+                    if (adapter.hasAttrib(node, "selected")) {
+                        selected = node;
+                    } else if (
+                        firstEnabled === null &&
+                        !adapter.hasAttrib(node, "disabled") &&
+                        (group === null ||
+                            !adapter.hasAttrib(group, "disabled"))
+                    ) {
+                        firstEnabled = node;
+                    }
+                } else if (
+                    !optionListBoundaries.has(name) &&
+                    (name !== "optgroup" || group === null)
+                ) {
+                    if (name === "optgroup") {
+                        group = node;
+                        groupDepth = lists.length;
+                    }
+                    lists.push(adapter.getChildren(node));
+                    indices.push(0);
+                }
+            }
+
+            if (selected !== null) return selected;
+            /*
+             * A list box (a `size` above 1) selects no option by default.
+             * Browsers ignore a `size` above 2^32 - 1, so it shows one row.
+             */
+            const size = adapter.getAttributeValue(select, "size") ?? "";
+            const rows = Number(nonNegativeIntegerRegex.exec(size)?.[1]);
+            return rows > 1 && rows < 2 ** 32 ? null : firstEnabled;
+        }
+
+        return function isSelected(element) {
+            if (adapter.getName(element) !== "option") return false;
+
+            // An option's select is above it, or above its `optgroup`.
+            let select = getStop(element);
+            if (select !== null && adapter.getName(select) === "optgroup")
+                select = getStop(select);
+
+            if (
+                select === null ||
+                adapter.getName(select) !== "select" ||
+                adapter.hasAttrib(select, "multiple")
+            ) {
+                return adapter.hasAttrib(element, "selected") && next(element);
+            }
+
+            const key =
+                isCached && typeof select === "object" ? select : undefined;
+            let option = key && selectedOptions.get(key);
+
+            if (option === undefined) {
+                option = getSelectedOption(select);
+                if (key) selectedOptions.set(key, option);
+            }
+
+            return option !== null && equals(option, element) && next(element);
+        };
+    },
 
     // Every element without a parent element, so a fragment can have several.
     root(next, { adapter }) {
