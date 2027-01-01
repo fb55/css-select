@@ -71,7 +71,7 @@ export const aliases: Record<string, string> = {
     file: "input[type=file]",
     password: "input[type=password]",
     radio: "input[type=radio]",
-    reset: "[type=reset]",
+    reset: ":is(input, button)[type=reset i]",
     image: "input[type=image]",
     /**
      * A `button` with a missing or invalid `type` is a submit button, unless it
