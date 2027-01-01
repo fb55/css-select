@@ -25,9 +25,11 @@ describe("pseudo-class arguments", () => {
     it.each(["root", "scope", "hover", "active", "visited"])(
         "should throw for :%s with an argument",
         (name) => {
-            expect(() => CSSselect.compile(`:${name}(1)`)).toThrow(
-                `Pseudo-class :${name} doesn't have any arguments`,
-            );
+            for (const argument of ["(1)", "()"]) {
+                expect(() => CSSselect.compile(`:${name}${argument}`)).toThrow(
+                    `Pseudo-class :${name} doesn't have any arguments`,
+                );
+            }
         },
     );
 });
