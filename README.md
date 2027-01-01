@@ -210,8 +210,8 @@ _As defined by CSS 4 and / or jQuery._
       at the beginning of the attribute value.
     - `$=`: Selects elements with the specified attribute and value, ending at
       the end of the attribute value.
-    - `!=`: Selects elements with the specified attribute and value, not equal
-      to the specified value.
+    - [`!=`](https://api.jquery.com/attribute-not-equal-selector/): Selects
+      elements that lack the attribute or have a different value.
     - `i` and `s` can be added after the comparison to make the comparison
       case-insensitive or case-sensitive (eg. `[attr=foo i]`). If neither is
       supplied, css-select will follow the HTML spec's

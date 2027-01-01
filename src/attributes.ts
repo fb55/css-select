@@ -258,10 +258,6 @@ export const attributeRules: Record<
         const { name } = data;
         let { value } = data;
 
-        if (value === "") {
-            return (element) =>
-                !!adapter.getAttributeValue(element, name) && next(element);
-        }
         if (shouldIgnoreCase(data, options)) {
             value = value.toLowerCase();
 

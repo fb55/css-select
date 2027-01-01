@@ -4,6 +4,15 @@ import { describe, expect, it } from "vitest";
 
 import * as CSSselect from "../src/index.js";
 
+it("should match inputs with a missing, empty or text type with :text", () => {
+    const document = parseDocument(
+        '<input><input type=""><input type="text"><input type="password">',
+    );
+    expect(CSSselect.selectAll(":text", document)).toStrictEqual(
+        document.children.slice(0, 3),
+    );
+});
+
 describe("aliases with `relativeSubselectors`", () => {
     it("should read a built-in alias against the whole document", () => {
         const option = CSSselect.selectOne<AnyNode, Element>(
