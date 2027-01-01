@@ -22,7 +22,10 @@ below.
 - 🧪 Partial implementation of jQuery/Sizzle extensions (see
   [cheerio-select](https://github.com/cheeriojs/cheerio-select) for the
   remaining selectors)
-- 🧑‍🔬 High test coverage
+- 🧑‍🔬 High test coverage, including cases from the test suites of
+  [`Sizzle`](https://github.com/jquery/sizzle),
+  [`Qwery`](https://github.com/ded/qwery) and
+  [`NWMatcher`](https://github.com/dperini/nwmatcher/)
 - 🥼 Reliably great performance
 
 ## Why?
