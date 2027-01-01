@@ -43,6 +43,7 @@ function off(...rules: string[]): Record<string, "off"> {
 }
 
 export default defineConfig({
+    ignorePatterns: ["test/fixtures/"],
     plugins: [
         "eslint",
         "typescript",
