@@ -15,6 +15,30 @@ function escapeRegex(value: string): string {
     return value.replace(reChars, "\\$&");
 }
 
+function isWhitespace(code: number | undefined): boolean {
+    return (
+        // Space, tab, line feed, form feed and carriage return.
+        code === 32 || code === 9 || code === 10 || code === 12 || code === 13
+    );
+}
+
+// Whether a whitespace-separated list has a word.
+function hasWord(list: string, word: string): boolean {
+    let start = list.indexOf(word);
+    while (start !== -1) {
+        const end = start + word.length;
+        if (
+            (start === 0 || isWhitespace(list.codePointAt(start - 1))) &&
+            (end === list.length || isWhitespace(list.codePointAt(end)))
+        ) {
+            return true;
+        }
+        // Words have no whitespace, so the next one starts after this match.
+        start = list.indexOf(word, end + 1);
+    }
+    return false;
+}
+
 /**
  * Attributes that are case-insensitive in HTML.
  * @see https://html.spec.whatwg.org/multipage/semantics-other.html#case-sensitivity-of-selectors
@@ -157,9 +181,20 @@ export const attributeRules: Record<
             return boolbase.falseFunc;
         }
 
+        if (!shouldIgnoreCase(data, options)) {
+            return (element) => {
+                const attribute = adapter.getAttributeValue(element, name);
+                return (
+                    attribute != null &&
+                    hasWord(attribute, value) &&
+                    next(element)
+                );
+            };
+        }
+
         const regex = new RegExp(
             `(?:^|${whitespaceRe.source})${escapeRegex(value)}(?:$|${whitespaceRe.source})`,
-            shouldIgnoreCase(data, options) ? "i" : "",
+            "i",
         );
 
         return function element(node) {
