@@ -1,6 +1,7 @@
 import * as boolbase from "boolbase";
 import type { AttributeAction, AttributeSelector } from "css-what";
 
+import { lowerCaseName } from "./helpers/selectors.js";
 import type { Adapter, CompiledQuery } from "./types.js";
 
 /**
@@ -87,12 +88,7 @@ function shouldIgnoreCase<Node, ElementNode extends Node>(
         : selector.ignoreCase === "quirks"
           ? !!options.quirksMode
           : !options.xmlMode &&
-            caseInsensitiveAttributes.has(
-                // HTML compares attribute names ASCII case-insensitively.
-                selector.name.replace(/[A-Z]/g, (letter) =>
-                    letter.toLowerCase(),
-                ),
-            );
+            caseInsensitiveAttributes.has(lowerCaseName(selector.name));
 }
 
 /**

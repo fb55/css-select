@@ -3,6 +3,7 @@ import { SelectorType } from "css-what";
 import { type AttributeOptions, attributeRules } from "./attributes.js";
 import { getElementParent, hasParent } from "./helpers/querying.js";
 import { answersOf, isObject } from "./helpers/search.js";
+import { lowerCaseName } from "./helpers/selectors.js";
 import { compilePseudoSelector } from "./pseudo-selectors/index.js";
 import type {
     Adapter,
@@ -100,7 +101,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             let ruleOptions: AttributeOptions<Node, ElementNode> = options;
 
             if (options.lowerCaseAttributeNames ?? !options.xmlMode) {
-                const lowerName = selector.name.toLowerCase();
+                const lowerName = lowerCaseName(selector.name, options.xmlMode);
                 if (lowerName !== selector.name) {
                     attribute = { ...selector, name: lowerName };
                     if (!options.xmlMode) {
@@ -130,7 +131,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             const originalName = name;
 
             if (options.lowerCaseTags ?? !options.xmlMode) {
-                name = name.toLowerCase();
+                name = lowerCaseName(name, options.xmlMode);
             }
 
             if (name !== originalName && !options.xmlMode) {

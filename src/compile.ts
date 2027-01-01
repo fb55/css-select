@@ -7,6 +7,7 @@ import {
     getQuality,
     hasScopePseudo,
     isTraversal,
+    lowerCaseName,
     sortRules,
 } from "./helpers/selectors.js";
 import {
@@ -142,7 +143,9 @@ export function compileToken<Node, ElementNode extends Node>(
         const { adapter, xmlMode, lowerCaseTags } = options;
         const names = new Set(
             token.map(([{ name }]) =>
-                !xmlMode || lowerCaseTags ? name.toLowerCase() : name,
+                (lowerCaseTags ?? !xmlMode)
+                    ? lowerCaseName(name, xmlMode)
+                    : name,
             ),
         );
         if (!xmlMode && lowerCaseTags !== false) {
