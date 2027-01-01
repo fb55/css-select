@@ -2,7 +2,7 @@ import * as boolbase from "boolbase";
 import type { AttributeAction, AttributeSelector } from "css-what";
 
 import { lowerCaseName } from "./helpers/selectors.js";
-import type { CompiledQuery, InternalOptions } from "./types.js";
+import type { Adapter, CompiledQuery } from "./types.js";
 
 /**
  * All reserved characters in a regex, used for escaping.
@@ -69,9 +69,19 @@ const caseInsensitiveAttributes = new Set([
     "vlink",
 ]);
 
+/** The options and adapter methods that attribute rules use. */
+export interface AttributeOptions<Node, ElementNode extends Node> {
+    quirksMode?: boolean | undefined;
+    xmlMode?: boolean | undefined;
+    adapter: Pick<
+        Adapter<Node, ElementNode>,
+        "getAttributeValue" | "hasAttrib"
+    >;
+}
+
 function shouldIgnoreCase<Node, ElementNode extends Node>(
     selector: AttributeSelector,
-    options: InternalOptions<Node, ElementNode>,
+    options: AttributeOptions<Node, ElementNode>,
 ): boolean {
     return typeof selector.ignoreCase === "boolean"
         ? selector.ignoreCase
@@ -89,7 +99,7 @@ export const attributeRules: Record<
     <Node, ElementNode extends Node>(
         next: CompiledQuery<ElementNode>,
         data: AttributeSelector,
-        options: InternalOptions<Node, ElementNode>,
+        options: AttributeOptions<Node, ElementNode>,
     ) => CompiledQuery<ElementNode>
 > = {
     equals(next, data, options) {

@@ -103,12 +103,15 @@ export interface Options<Node, ElementNode extends Node> {
      */
     xmlMode?: boolean;
     /**
-     * Lower-case attribute names.
+     * Lower-case attribute names in selectors. Without `xmlMode`, names are
+     * then also matched as written, to find SVG and MathML names such as
+     * `viewBox`. When disabled, names are only matched as written.
      * @default !xmlMode
      */
     lowerCaseAttributeNames?: boolean;
     /**
-     * Lower-case tag names.
+     * Lower-case tag names in selectors. Without `xmlMode`, names are then
+     * also matched as written, to find SVG and MathML names such as `clipPath`.
      * @default !xmlMode
      */
     lowerCaseTags?: boolean;

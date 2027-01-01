@@ -828,6 +828,80 @@ describe("API", () => {
             ).toHaveLength(1);
         });
 
+        describe("SVG and MathML names with capital letters", () => {
+            // As in a browser: HTML names are lowercase, SVG names keep their case.
+            const svgDom = parseDocument(
+                '<svg viewBox="0 0 10 10"><clipPath></clipPath></svg><math definitionURL="b"></math><p title="a"></p>',
+                { lowerCaseAttributeNames: false },
+            );
+            function names(selector: string) {
+                return CSSselect.selectAll<AnyNode, Element>(
+                    selector,
+                    svgDom,
+                ).map((element) => element.name);
+            }
+
+            it("should find tag names", () => {
+                expect(names("clipPath")).toEqual(["clipPath"]);
+                expect(names("svg > clipPath")).toEqual(["clipPath"]);
+                expect(names("svg:has(clipPath)")).toEqual(["svg"]);
+                expect(names("svg :not(clipPath)")).toEqual([]);
+                // Lists of three or more tag names are matched with one lookup.
+                expect(names("clipPath, P, b")).toEqual(["clipPath", "p"]);
+            });
+
+            it("should find attribute names", () => {
+                expect(names("[viewBox]")).toEqual(["svg"]);
+                expect(names('[viewBox="0 0 10 10"]')).toEqual(["svg"]);
+                expect(names('[viewBox^="0 0"]')).toEqual(["svg"]);
+                expect(names('[viewBox$="10"]')).toEqual(["svg"]);
+                expect(names('[viewBox*="0 1"]')).toEqual(["svg"]);
+                expect(names('[viewBox~="10"]')).toEqual(["svg"]);
+                expect(names('[viewBox="0 0 10 10" i]')).toEqual(["svg"]);
+                expect(names('svg[viewBox!="0 0 10 10"]')).toEqual([]);
+                expect(names("[definitionURL=b]")).toEqual(["math"]);
+            });
+
+            it("should compare them as written", () => {
+                expect(names("clippath")).toEqual([]);
+                expect(names("CLIPPATH")).toEqual([]);
+                expect(names("[viewbox]")).toEqual([]);
+            });
+
+            it("should not look for them in XML with lowercase names", () => {
+                const options = { xmlMode: true, lowerCaseTags: true };
+                expect(
+                    CSSselect.selectAll("clipPath", svgDom, options),
+                ).toHaveLength(0);
+                expect(
+                    CSSselect.selectAll("clipPath, P, b", svgDom, options),
+                ).toHaveLength(1);
+            });
+
+            it("should still ignore the case of HTML names", () => {
+                expect(names("P")).toEqual(["p"]);
+                expect(names("P[TITLE=a]")).toEqual(["p"]);
+                // By default, htmlparser2 lowercases all attribute names.
+                const lowerCaseDom = parseDocument("<svg viewBox></svg>");
+                expect(
+                    CSSselect.selectAll("[viewBox]", lowerCaseDom),
+                ).toHaveLength(1);
+            });
+
+            it("should prefer the lowercase name", () => {
+                const bothCases = parseDocument(
+                    '<p title="ok" TITLE="wrong"></p>',
+                    { lowerCaseAttributeNames: false },
+                );
+                expect(
+                    CSSselect.selectAll('[TITLE="ok"]', bothCases),
+                ).toHaveLength(1);
+                expect(
+                    CSSselect.selectAll('[TITLE="wrong"]', bothCases),
+                ).toHaveLength(0);
+            });
+        });
+
         it("should not mutate parsed attribute selector names when lower-casing", () => {
             const mixedCaseDom = parseDocument(
                 '<svg><linearGradient viewBox="0 0 10 10"></linearGradient></svg>',
@@ -835,7 +909,7 @@ describe("API", () => {
             );
             const parsed = parse("[viewBox]");
 
-            expect(CSSselect.selectAll(parsed, mixedCaseDom)).toHaveLength(0);
+            expect(CSSselect.selectAll(parsed, mixedCaseDom)).toHaveLength(1);
             expect(
                 CSSselect.selectAll(parsed, mixedCaseDom, {
                     lowerCaseAttributeNames: false,

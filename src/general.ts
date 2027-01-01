@@ -1,6 +1,6 @@
 import { SelectorType } from "css-what";
 
-import { attributeRules } from "./attributes.js";
+import { type AttributeOptions, attributeRules } from "./attributes.js";
 import { getElementParent, hasParent } from "./helpers/querying.js";
 import { answersOf, isObject } from "./helpers/search.js";
 import { lowerCaseName } from "./helpers/selectors.js";
@@ -11,6 +11,31 @@ import type {
     InternalOptions,
     InternalSelector,
 } from "./types.js";
+
+/**
+ * Look for an attribute in lowercase, then as the selector writes it.
+ * HTML names are lowercase, SVG and MathML names such as `viewBox` are not.
+ * @param options - Options with the adapter to read the attributes with.
+ * @param originalName - Attribute name as written in the selector.
+ */
+function withOriginalName<Node, ElementNode extends Node>(
+    options: InternalOptions<Node, ElementNode>,
+    originalName: string,
+): AttributeOptions<Node, ElementNode> {
+    const { adapter, quirksMode } = options;
+
+    return {
+        quirksMode,
+        adapter: {
+            getAttributeValue: (element, lowerName) =>
+                adapter.getAttributeValue(element, lowerName) ??
+                adapter.getAttributeValue(element, originalName),
+            hasAttrib: (element, lowerName) =>
+                adapter.hasAttrib(element, lowerName) ||
+                adapter.hasAttrib(element, originalName),
+        },
+    };
+}
 
 /*
  * All available rules
@@ -73,15 +98,23 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             }
 
             let attribute = selector;
+            let ruleOptions: AttributeOptions<Node, ElementNode> = options;
 
             if (options.lowerCaseAttributeNames ?? !options.xmlMode) {
                 const lowerName = lowerCaseName(selector.name, options.xmlMode);
                 if (lowerName !== selector.name) {
                     attribute = { ...selector, name: lowerName };
+                    if (!options.xmlMode) {
+                        ruleOptions = withOriginalName(options, selector.name);
+                    }
                 }
             }
 
-            return attributeRules[attribute.action](next, attribute, options);
+            return attributeRules[attribute.action](
+                next,
+                attribute,
+                ruleOptions,
+            );
         }
         case SelectorType.Pseudo: {
             return compilePseudoSelector(next, selector, options, context);
@@ -95,9 +128,24 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             }
 
             let { name } = selector;
+            const originalName = name;
 
             if (options.lowerCaseTags ?? !options.xmlMode) {
                 name = lowerCaseName(name, options.xmlMode);
+            }
+
+            if (name !== originalName && !options.xmlMode) {
+                // HTML names are lowercase, SVG names such as `clipPath` are not.
+                return function isTagInEitherCase(
+                    element: ElementNode,
+                ): boolean {
+                    const elementName = adapter.getName(element);
+                    return (
+                        (elementName === name ||
+                            elementName === originalName) &&
+                        next(element)
+                    );
+                };
             }
 
             return function isTag(element: ElementNode): boolean {
