@@ -219,3 +219,15 @@ export function hasScopePseudo(t: InternalSelector): boolean {
                 t.data.some((data) => data.some(hasScopePseudo))))
     );
 }
+
+/**
+ * Lowercase a tag or attribute name. HTML lowercases only the letters A–Z.
+ * @param name - Name to lowercase.
+ * @param xmlMode - Whether to lowercase all letters instead.
+ */
+export function lowerCaseName(name: string, xmlMode?: boolean): string {
+    // Most names are ASCII, where the fast native method gives the same result.
+    return xmlMode || !/\P{ASCII}/u.test(name)
+        ? name.toLowerCase()
+        : name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+}
