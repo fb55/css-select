@@ -26,7 +26,6 @@ export const pseudos: Record<string, Pseudo> = {
             children.every((element) => !adapter.isTag(element)) &&
             // Then, check that the text content is only whitespace.
             children.every((element) =>
-                // FIXME: `getText` call is potentially expensive.
                 documentWhitespaceRegex.test(adapter.getText(element)),
             )
         );

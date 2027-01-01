@@ -9,6 +9,7 @@ import * as DomUtils from "domutils";
 
 import { compileToken } from "./compile.js";
 import { findAll, findOne, getNextSiblings } from "./helpers/querying.js";
+import { inSearch, newSearch, searchOnCall } from "./helpers/search.js";
 import type {
     Adapter,
     CompiledQuery,
@@ -87,15 +88,31 @@ export function compile<Node, ElementNode extends Node>(
     const next = _compileUnsafe(selector, convertedOptions, context);
 
     if (next === boolbase.falseFunc) return boolbase.falseFunc;
-
+    const { adapter, rootFunc, cacheResults, pseudos } = convertedOptions;
     function isMatch(element: Node): boolean {
-        return convertedOptions.adapter.isTag(element) && next(element);
+        return adapter.isTag(element) && next(element);
     }
-    if (next.shouldTestNextSiblings) isMatch.shouldTestNextSiblings = true;
-    return isMatch;
+    // These may answer differently on the next call; `pseudos` only with `cacheResults: false`.
+    const callback =
+        rootFunc ??
+        (cacheResults === false ? pseudos : undefined) ??
+        adapter.isHovered ??
+        adapter.isVisited ??
+        adapter.isActive;
+    // The caller can change an array, but not a single node.
+    const query: CompiledQuery<Node> =
+        callback || Array.isArray(convertedOptions.context ?? context)
+            ? searchOnCall(isMatch)
+            : isMatch;
+    if (next.shouldTestNextSiblings) query.shouldTestNextSiblings = true;
+    return query;
 }
 /**
- * Like `compile`, but does not add a check if elements are tags.
+ * Compiles an element predicate without adding a tag check. It joins the
+ * active search. Called directly, it can return answers from before a change
+ * to its context, its callbacks or the document, so compile a new predicate
+ * for each operation. `cacheResults: false` stops that reuse, but scope
+ * matching still depends on the context supplied at compile time.
  * @param selector - Selector used to match elements.
  * @param options - Options that control this operation.
  * @param context - Context nodes used to scope selector matching.
@@ -142,7 +159,9 @@ function getSelectorFunction<Node, ElementNode extends Node, T>(
             convertedOptions.adapter,
             query.shouldTestNextSiblings,
         );
-        return searchFunction(query, filteredElements, convertedOptions);
+        return inSearch(newSearch(), () =>
+            searchFunction(query, filteredElements, convertedOptions),
+        );
     };
 }
 

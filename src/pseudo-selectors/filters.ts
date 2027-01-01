@@ -321,7 +321,7 @@ export const filters: Record<string, Filter> = {
         };
     },
 
-    // TODO determine the actual root element
+    // Every element without a parent element, so a fragment can have several.
     root(next, { adapter }) {
         return (element) =>
             getElementParent(element, adapter) === null && next(element);
