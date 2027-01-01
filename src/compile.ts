@@ -95,14 +95,14 @@ function isWalk({ type }: InternalSelector): boolean {
  * Compile a parsed selector token into an executable query function.
  * @param token - Selector token(s) to compile.
  * @param options - Options that control this operation.
- * @param compilationContext - Compilation context for relative selector handling.
+ * @param context - Scope of the selector; `options.context` is ignored.
  * @param isHasSubselector - Whether this is the outer selector of a :has pseudo.
  * @param shouldTrackNextSiblings - Whether a list that matches every element (such as `*, + p`) may still set `shouldTestNextSiblings`; only for top-level queries.
  */
 export function compileToken<Node, ElementNode extends Node>(
     token: InternalSelector[][],
     options: InternalOptions<Node, ElementNode>,
-    compilationContext?: Node[] | Node,
+    context?: Node[] | Node,
     isHasSubselector = false,
     shouldTrackNextSiblings = false,
 ): CompiledQuery<ElementNode> {
@@ -110,10 +110,7 @@ export function compileToken<Node, ElementNode extends Node>(
         sortRules(rules);
     }
 
-    const {
-        context = compilationContext,
-        rootFunc: rootFunction = boolbase.trueFunc,
-    } = options;
+    const { rootFunc: rootFunction = boolbase.trueFunc } = options;
 
     const isArrayContext = Array.isArray(context);
 

@@ -150,7 +150,8 @@ export interface Options<Node, ElementNode extends Node> {
     adapter?: Adapter<Node, ElementNode> | undefined;
     /**
      * The context of the current query. Used to limit the scope of searches.
-     * Can be matched directly using the `:scope` pseudo-class.
+     * Can be matched directly using the `:scope` pseudo-class. `compile` copies
+     * an array: later changes to it don't change what the query matches.
      */
     context?: Node | Node[];
     /**

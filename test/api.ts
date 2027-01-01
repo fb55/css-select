@@ -652,6 +652,40 @@ describe("API", () => {
             ).toBe(true);
         });
 
+        it.each([1, 2])(
+            "should keep the scope a query was compiled with (%i elements)",
+            (size) => {
+                const dom = parseDocument(
+                    "<div><main><p></p></main><p></p></div>",
+                );
+                const [div] = dom.children as Element[];
+                const context = [div, div.children[0]].slice(0, size);
+                const queries = [
+                    CSSselect.compile<AnyNode, Element>(
+                        ":scope > p",
+                        {},
+                        context,
+                    ),
+                    CSSselect.compile<AnyNode, Element>("> p", { context }),
+                ];
+
+                // `selectAll` also removes the second root, because `main` is inside `div`.
+                context.pop();
+                for (const query of queries) {
+                    expect(CSSselect.selectAll(query, dom)).toHaveLength(size);
+                }
+            },
+        );
+
+        it("should leave nested roots out of the scope of a selector string", () => {
+            const [div] = parseDocument("<div><p><b></b></p><b></b></div>")
+                .children as Element[];
+
+            expect(
+                CSSselect.selectAll(":scope > b", [div, div.children[0]]),
+            ).toStrictEqual([div.children[1]]);
+        });
+
         it("should recognize contexts", () => {
             const div = CSSselect.selectAll("div", [dom]);
             const p = CSSselect.selectAll("p", [dom]);

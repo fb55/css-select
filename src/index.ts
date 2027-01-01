@@ -122,9 +122,25 @@ export function _compileUnsafe<Node, ElementNode extends Node>(
     options?: Options<Node, ElementNode>,
     context?: Node[] | Node,
 ): CompiledQuery<ElementNode> {
+    const convertedOptions = convertOptionFormats(options);
+    const { context: scope = context } = convertedOptions;
+    return compileSelector(
+        selector,
+        convertedOptions,
+        // A query keeps its scope when the caller's array changes later.
+        // oxlint-disable-next-line unicorn/prefer-spread -- A spread fills holes with `undefined`.
+        Array.isArray(scope) ? scope.slice() : scope,
+    );
+}
+
+function compileSelector<Node, ElementNode extends Node>(
+    selector: string | Selector[][],
+    options: InternalOptions<Node, ElementNode>,
+    context: Node[] | Node | undefined,
+): CompiledQuery<ElementNode> {
     return compileToken<Node, ElementNode>(
         typeof selector === "string" ? parse(selector) : selector,
-        convertOptionFormats(options),
+        options,
         context,
         false,
         // A top-level query expands next siblings (see `prepareContext`).
@@ -147,10 +163,12 @@ function getSelectorFunction<Node, ElementNode extends Node, T>(
         const convertedOptions = convertOptionFormats(options);
 
         if (typeof query !== "function") {
-            query = _compileUnsafe<Node, ElementNode>(
+            const { context = elements } = convertedOptions;
+            // No copy: a root that `prepareContext` drops isn't in the scope either.
+            query = compileSelector<Node, ElementNode>(
                 query,
                 convertedOptions,
-                elements,
+                context,
             );
         }
 
