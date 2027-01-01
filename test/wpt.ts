@@ -80,27 +80,17 @@ const dom: Record<string, unknown> & ThisType<Element> = {
     appendChild(child: ChildNode) {
         DomUtils.appendChild(this, child);
     },
-    createDocumentFragment: () =>
-        Object.defineProperty(new Document([]), "nodeType", { value: 11 }),
+    createDocumentFragment: () => new Document([]),
     createElement: (name: string) => new Element(name, {}),
     getElementById(id: string) {
         return DomUtils.getElementById(id, this.children);
     },
 
-    // A call without an argument has to throw, but `null` is a tag name.
-    querySelector(...selector: [string]) {
-        return CSSselect.selectOne(
-            selector.map(String)[0],
-            this,
-            scopedTo(this),
-        );
+    querySelector(selector: string) {
+        return CSSselect.selectOne(selector, this, scopedTo(this));
     },
-    querySelectorAll(...selector: [string]) {
-        return CSSselect.selectAll(
-            selector.map(String)[0],
-            this,
-            scopedTo(this),
-        );
+    querySelectorAll(selector: string) {
+        return CSSselect.selectAll(selector, this, scopedTo(this));
     },
     matches(selector: string) {
         return CSSselect.is(this, selector, scopedTo(this));
