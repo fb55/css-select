@@ -1,15 +1,6 @@
 import type { CompiledQuery, InternalOptions } from "../types.js";
 import { getElementParent } from "./querying.js";
-
-/**
- * Check if a node is an object or a function, so that a `WeakMap` can hold
- * it. Adapters may have primitive nodes, such as numbers.
- * @param node - Node to check.
- * @returns Whether the node is an object or a function.
- */
-export function isWeakKey(node: unknown): node is object {
-    return Object(node) === node;
-}
+import { isObject } from "./search.js";
 
 /**
  * Some selectors such as `:contains` and (non-relative) `:has` will only be
@@ -43,7 +34,7 @@ export function cacheParentResults<Node, ElementNode extends Node>(
     function addResultToCache(element: ElementNode) {
         const isMatched = isMatch(element);
 
-        if (isWeakKey(element)) {
+        if (isObject(element)) {
             resultCache.set(element, isMatched);
         }
         return isMatched === true;

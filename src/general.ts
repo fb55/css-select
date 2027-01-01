@@ -218,10 +218,7 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
                 if (passed.has(element as object)) return false;
                 const scans = getScans(true) ?? new WeakMap();
                 const parent = adapter.getParent(element);
-                const key =
-                    isObject(parent) || typeof parent === "function"
-                        ? parent
-                        : (siblings[0] as object);
+                const key = isObject(parent) ? parent : (siblings[0] as object);
                 let scan = scans.get(key);
                 // Lists with other parents can share a first sibling, or have it as parent.
                 if (!scan || scan.parent !== parent) {
