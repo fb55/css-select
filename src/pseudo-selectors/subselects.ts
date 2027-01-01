@@ -29,33 +29,14 @@ type Subselect = <Node, ElementNode extends Node>(
  * If not, we can cache the result of the selector.
  *
  * We can't cache selectors that start with a traversal (e.g. `>`, `+`, `~`),
- * or include a `:scope`. With `relativeSubselectors`, nested selectors are
- * relative to the element as well, so one with a traversal anywhere also
- * relies on it.
+ * or include a `:scope`.
  * @param selector - The selector to check.
- * @param options - Options of the selector, used for its aliases.
- * @param isNested - Whether the selector is nested in the `:has()` argument.
  * @returns Whether the selector has any properties that rely on the current element.
  */
-function isContextDependent<Node, ElementNode extends Node>(
-    selector: Selector[][],
-    options: InternalOptions<Node, ElementNode>,
-    isNested = false,
-): boolean {
+function isContextDependent(selector: Selector[][]): boolean {
     return selector.some(
         (sel) =>
-            sel.length > 0 &&
-            ((isNested ? sel.some(isTraversal) : isTraversal(sel[0])) ||
-                sel.some(
-                    (t) =>
-                        hasScopePseudo(t) ||
-                        (!!options.relativeSubselectors &&
-                            isContextDependent(
-                                getNestedSelector(t, options),
-                                options,
-                                true,
-                            )),
-                )),
+            sel.length > 0 && (isTraversal(sel[0]) || sel.some(hasScopePseudo)),
     );
 }
 
@@ -134,14 +115,11 @@ export const subselects: Record<string, Subselect> = {
         const copiedOptions = copyOptions(options);
         copiedOptions.relativeSelector = true;
 
-        // With `relativeSubselectors`, nested selectors are relative to the element too.
-        const context =
-            options.relativeSubselectors ||
-            subselect.some((s) => s.some(isTraversal))
-                ? // Used as a placeholder. Will be replaced with the actual element.
-                  [PLACEHOLDER_ELEMENT as unknown as ElementNode]
-                : undefined;
-        const shouldSkipCache = isContextDependent(subselect, options);
+        const context = subselect.some((s) => s.some(isTraversal))
+            ? // Used as a placeholder. Will be replaced with the actual element.
+              [PLACEHOLDER_ELEMENT as unknown as ElementNode]
+            : undefined;
+        const shouldSkipCache = isContextDependent(subselect);
 
         const compiled = compileToken(subselect, copiedOptions, context, true);
 

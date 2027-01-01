@@ -162,22 +162,14 @@ export interface Options<Node, ElementNode extends Node> {
      *
      * If relative selectors are disabled, selectors starting with a traversal
      * will lead to an error.
+     *
+     * Selectors nested in `:is()`, `:where()`, `:matches()`, `:not()` and
+     * `:nth-child(… of S)` are never relative: as in browsers, they are matched
+     * against the whole document.
      * @default true
      * @see {@link https://www.w3.org/TR/selectors-4/#relative}
      */
     relativeSelector?: boolean;
-    /**
-     * Indicates whether selectors nested in `:is()`, `:where()`, `:matches()`,
-     * `:not()` and `:nth-child(… of S)` are relative selectors too.
-     *
-     * By default, nested selectors are absolute, as in browsers: they are
-     * matched against the whole document, not only inside the context or the
-     * element `:has()` is checking. If enabled, nested selectors within a
-     * relative selector (including the argument of `:has()`) are relative as
-     * well, and can start with a traversal (eg. `:is(> p)`).
-     * @default false
-     */
-    relativeSubselectors?: boolean;
     /**
      * Allow css-select to cache results for some selectors, sometimes greatly
      * improving querying performance. Disable this if your document can
@@ -197,8 +189,6 @@ export interface InternalOptions<
 > extends Options<Node, ElementNode> {
     adapter: Adapter<Node, ElementNode>;
     equals: (a: Node, b: Node) => boolean;
-    /** Inside a built-in alias: the caller's options, without `context` and `rootFunc`. */
-    callerOptions?: InternalOptions<Node, ElementNode>;
 }
 
 /**

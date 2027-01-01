@@ -562,12 +562,10 @@ describe("API", () => {
             expect(matches[0].name).toBe("div");
 
             expect(() => CSSselect.selectAll(":matches(> p)", [dom])).toThrow(
-                "`relativeSubselectors`",
+                "in nested selectors. Write `:scope > p` instead of `> p`",
             );
 
-            matches = CSSselect.selectAll(":matches(> p)", [dom], {
-                relativeSubselectors: true,
-            });
+            matches = CSSselect.selectAll(":matches(:scope > p)", [dom]);
             expect(matches).toHaveLength(1);
             expect(matches[0].name).toBe("p");
 
