@@ -4,6 +4,7 @@ import { DomUtils, parseDocument } from "htmlparser2";
 import { describe, expect, it } from "vitest";
 
 import * as CSSselect from "../src/index.js";
+import type { CompiledQuery } from "../src/types.js";
 
 type Options = CSSselect.Options<AnyNode, Element>;
 
@@ -151,7 +152,10 @@ describe(":scope and the context", () => {
                 (originals.get(a) ?? a) === (originals.get(b) ?? b),
         };
 
-        for (const context of [[documentA], [outside, documentA]]) {
+        const copy = rootA.cloneNode();
+        originals.set(copy, rootA);
+
+        for (const context of [[copy], [documentA], [outside, documentA]]) {
             const query = CSSselect.compile(":scope", { adapter }, context);
             expect([rootA, rootB].map((root) => query(root))).toStrictEqual([
                 true,
@@ -274,5 +278,120 @@ describe(":scope and the context", () => {
         }
         CSSselect.compile(selector, { pseudos }, div.children);
         expect(lookups).toBeLessThan(100);
+    });
+
+    it.each([
+        ":has(:nth-child(1 of :scope))",
+        // `:here` is an alias of `:scope`.
+        ":has(:here)",
+        "main:has(:is(:here p:has(b) span))",
+    ])("should follow changes of the context (%s)", (selector) => {
+        const dom = parseDocument(
+            "<main><div><p>x<b></b><span></span></p></div></main><aside></aside>",
+        );
+        const [main, aside] = dom.children as Element[];
+        const [div] = main.children;
+        const adapter: CSSselect.Options<AnyNode, Element>["adapter"] = {
+            ...DomUtils,
+            isTag,
+        };
+        // Throws for the `undefined` of an emptied context.
+        function equals(a: AnyNode, b: AnyNode) {
+            return a.type === b.type && a === b;
+        }
+
+        for (const options of [
+            { adapter },
+            { adapter: { ...adapter, equals } },
+        ]) {
+            const context: AnyNode[] = [div];
+            const query = CSSselect.compile<AnyNode, Element>(
+                selector,
+                {
+                    ...options,
+                    relativeSelector: false,
+                    // `\6f` is an escaped `o`.
+                    pseudos: { here: String.raw`:sc\6f pe` },
+                },
+                context,
+            );
+            function count() {
+                return CSSselect.selectAll(query, dom).length;
+            }
+
+            expect(count()).toBe(1);
+            context[0] = aside;
+            expect(count()).toBe(0);
+            context[0] = div;
+            expect(count()).toBe(1);
+            context.pop();
+            expect(count()).toBe(0);
+        }
+    });
+
+    it("should keep the :has() anchor when a matcher runs the same query again", () => {
+        const [main] = parseDocument(
+            "<main><p><i></i></p><p><b></b></p></main>",
+        ).children as Element[];
+        const [first, second] = main.children as Element[];
+        const query: CompiledQuery<Element> = CSSselect.compile<
+            AnyNode,
+            Element
+        >(
+            ":has(> :visit)",
+            {
+                pseudos: {
+                    visit: ({ name }) =>
+                        name === "b" || (name === "i" && query(second)),
+                },
+            },
+            [main],
+        );
+
+        expect([query(first), query(second)]).toStrictEqual([true, true]);
+    });
+
+    it("should not read an unfinished cached result when the adapter runs the same query again", () => {
+        const [main] = parseDocument("<main><p>x<b></b></p></main>")
+            .children as Element[];
+        let nested: boolean | undefined;
+        const query: CompiledQuery<Element> = CSSselect.compile<
+            AnyNode,
+            Element
+        >(
+            ":has(* :is(:scope:contains(x) b))",
+            {
+                relativeSelector: false,
+                adapter: {
+                    ...DomUtils,
+                    isTag,
+                    getText(node) {
+                        if (nested === undefined) {
+                            nested = false;
+                            nested = query(main);
+                        }
+                        return DomUtils.textContent(node);
+                    },
+                },
+            },
+            [main],
+        );
+
+        expect([query(main), nested]).toStrictEqual([true, true]);
+    });
+
+    it("should not reuse descendant results of another :has() anchor with relativeSubselectors", () => {
+        const [main] = parseDocument("<main><div><i><b></b></i></div></main>")
+            .children as Element[];
+        const [div] = main.children as Element[];
+        const query = CSSselect.compile<AnyNode, Element>(
+            ":has(:is(:scope:is(> i) b))",
+            { relativeSubselectors: true },
+            div.children,
+        );
+
+        expect(
+            CSSselect.selectAll(query, main.parent as AnyNode),
+        ).toStrictEqual([div]);
     });
 });

@@ -6,26 +6,16 @@ import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { findOne, getNextSiblings } from "../helpers/querying.js";
 import { hasScopePseudo, isTraversal } from "../helpers/selectors.js";
-import type { CompiledQuery, InternalOptions } from "../types.js";
+import type {
+    CompiledQuery,
+    InternalOptions,
+    InternalSelector,
+} from "../types.js";
 import { aliases } from "./aliases.js";
-import { nthOfRegex } from "./filters.js";
+import { nthOfRegex, scopeFilters } from "./filters.js";
 
 /** Used as a placeholder for :has. Will be replaced with the actual element. */
 const PLACEHOLDER_ELEMENT = {};
-
-/**
- * Counts compiled `:scope` tokens, to tell whether part of a selector depends
- * on the query's scope. Only differences are read, so a nested compile or a
- * throw can at most make a cache skip.
- */
-export const scopeCounter = { count: 0 };
-
-/** Added to a relative `:has()` argument; matches the element `:has()` checks. */
-export const HAS_ANCHOR: Selector = {
-    type: SelectorType.Pseudo,
-    name: "scope",
-    data: null,
-};
 
 type Subselect = <Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -78,7 +68,7 @@ function isContextDependent<Node, ElementNode extends Node>(
  * @returns The nested selector, or an empty list.
  */
 function getNestedSelector<Node, ElementNode extends Node>(
-    token: Selector,
+    token: InternalSelector,
     { pseudos }: InternalOptions<Node, ElementNode>,
 ): Selector[][] {
     if (token.type !== SelectorType.Pseudo) return [];
@@ -152,9 +142,9 @@ export const subselects: Record<string, Subselect> = {
                   [PLACEHOLDER_ELEMENT as unknown as ElementNode]
                 : undefined;
         copiedOptions.relativeSelector = !!anchor;
-        // An empty holder marks a `:has()` argument that is not relative to the element.
         copiedOptions.hasAnchor = anchor ?? [];
-        const scopesBefore = scopeCounter.count;
+        const isDependent = isContextDependent(subselect, options);
+        const scopesBefore = scopeFilters.count;
 
         const compiled = compileToken(subselect, copiedOptions, context, true);
 
@@ -162,10 +152,9 @@ export const subselects: Record<string, Subselect> = {
             return boolbase.falseFunc;
         }
 
+        // The caller can change a context array, which `:scope` reads, also in an alias or after `of`.
         const shouldSkipCache =
-            isContextDependent(subselect, options) ||
-            // The result changes with the query's scope.
-            (!!context && scopeCounter.count > scopesBefore);
+            isDependent || scopeFilters.count > scopesBefore;
 
         // If `compiled` is `trueFunc`, we can skip this.
         if (anchor && compiled !== boolbase.trueFunc) {

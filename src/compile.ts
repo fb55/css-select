@@ -7,9 +7,9 @@ import {
     getQuality,
     hasScopePseudo,
     isTraversal,
+    lowerCaseName,
     sortRules,
 } from "./helpers/selectors.js";
-import { HAS_ANCHOR, scopeCounter } from "./pseudo-selectors/subselects.js";
 import type {
     CompiledQuery,
     InternalOptions,
@@ -28,20 +28,17 @@ const SCOPE_TOKEN: Selector = {
 };
 
 /**
- * Put the element a relative selector starts from in front of it: the element
- * `:has()` checks (`HAS_ANCHOR`) inside `:has()`, and `:scope` everywhere else.
- * Changes the lists in `token`.
+ * Put `SCOPE_TOKEN` in front of relative selectors. Inside `:has()`, it stands
+ * for the element `:has()` checks.
  *
  * CSS 4 Spec (Draft): 3.4.1. Absolutizing a Relative Selector
  * https://www.w3.org/TR/selectors4/#absolutizing
- * @param token - The selector list, with one list of tokens per alternative.
- * @param options - Options the selector is compiled with.
- * @param options.adapter - Adapter used to check whether the context is a document.
- * @param options.hasAnchor - Set inside `:has()`, also for selectors nested in its argument.
- * @param context - The context of the query as a list, if it has one.
- * @param isHasSubselector - Whether `token` is the argument of a `:has()`, such
- * as `> a` in `:has(> a)`. False for a selector nested in that argument, such as
- * `b` in `:has(:is(b))`, and outside `:has()`.
+ * @param token - Selector tokens, changed in place.
+ * @param options - Options of the selector.
+ * @param options.adapter - Adapter implementation used for DOM access.
+ * @param options.hasAnchor - Set inside `:has()`.
+ * @param context - Context nodes of the query.
+ * @param isHasSubselector - Whether `token` is the argument of a `:has()`.
  */
 function absolutize<Node, ElementNode extends Node>(
     token: InternalSelector[][],
@@ -67,7 +64,7 @@ function absolutize<Node, ElementNode extends Node>(
             // Don't continue in else branch
         } else if (
             hasContext &&
-            // A `:has()` argument is relative to its anchor, even with `:scope`.
+            // A `:has()` argument is relative to its element, even with `:scope`.
             (isHasSubselector || !t.some(hasScopePseudo))
         ) {
             t.unshift(DESCENDANT_TOKEN);
@@ -75,18 +72,26 @@ function absolutize<Node, ElementNode extends Node>(
             continue;
         }
 
-        t.unshift(hasAnchor ? HAS_ANCHOR : SCOPE_TOKEN);
+        t.unshift(SCOPE_TOKEN);
     }
+}
+
+// Whether a rule is a combinator that tests many elements.
+function isWalk({ type }: InternalSelector): boolean {
+    return (
+        type === SelectorType.Descendant ||
+        type === "_flexibleDescendant" ||
+        type === SelectorType.Sibling
+    );
 }
 
 /**
  * Compile a parsed selector token into an executable query function.
- * @param token - Selector token(s) to compile.
+ * @param token - Selector token(s) to compile, changed in place.
  * @param options - Options that control this operation.
  * @param compilationContext - Compilation context for relative selector handling.
- * @param isHasSubselector - Whether `token` is the argument of a `:has()`, and not a selector nested in that argument.
+ * @param isHasSubselector - Whether this is the outer selector of a :has pseudo.
  * @param shouldTrackNextSiblings - Whether a list that matches every element (such as `*, + p`) may still set `shouldTestNextSiblings`; only for top-level queries.
- * @param isOwned - Whether no one else holds the selector's lists, as after parsing it for this compile.
  */
 export function compileToken<Node, ElementNode extends Node>(
     token: InternalSelector[][],
@@ -94,11 +99,7 @@ export function compileToken<Node, ElementNode extends Node>(
     compilationContext?: Node[] | Node,
     isHasSubselector = false,
     shouldTrackNextSiblings = false,
-    isOwned = false,
 ): CompiledQuery<ElementNode> {
-    // Compile copies, so the caller's selector can be compiled again.
-    if (!isOwned) token = token.map((rules) => [...rules]);
-
     for (const rules of token) {
         sortRules(rules);
     }
@@ -106,6 +107,7 @@ export function compileToken<Node, ElementNode extends Node>(
     const {
         context = compilationContext,
         rootFunc: rootFunction = boolbase.trueFunc,
+        hasAnchor,
     } = options;
 
     const isArrayContext = Array.isArray(context);
@@ -135,7 +137,9 @@ export function compileToken<Node, ElementNode extends Node>(
         const { adapter, xmlMode, lowerCaseTags } = options;
         const names = new Set(
             token.map(([{ name }]) =>
-                !xmlMode || lowerCaseTags ? name.toLowerCase() : name,
+                (lowerCaseTags ?? !xmlMode)
+                    ? lowerCaseName(name, xmlMode)
+                    : name,
             ),
         );
         function isMatch(element: ElementNode): boolean {
@@ -163,11 +167,10 @@ export function compileToken<Node, ElementNode extends Node>(
             if (first.type !== SelectorType.Pseudo || first.name !== "scope") {
                 // Ignore
             } else if (
-                // Only the anchor the outer :has selector adds is excluded.
-                (first === HAS_ANCHOR
-                    ? !isHasSubselector
-                    : // In a `:has()` argument, `:scope` descendants stay strict.
-                      isArrayContext && !options.hasAnchor) &&
+                // In `:has()`, only what nested selectors are relative to.
+                (hasAnchor
+                    ? first === SCOPE_TOKEN && !isHasSubselector
+                    : isArrayContext) &&
                 second.type === SelectorType.Descendant
             ) {
                 rules[1] = FLEXIBLE_DESCENDANT_TOKEN;
@@ -182,26 +185,66 @@ export function compileToken<Node, ElementNode extends Node>(
 
         let next = rootFunction;
         let hasExpensiveSubselector = false;
-        const scopesBefore = scopeCounter.count;
-        // With `relativeSubselectors`, nested selectors can depend on the anchor too.
         const anchor =
-            rules[0] === HAS_ANCHOR || options.relativeSubselectors
-                ? options.hasAnchor
+            options.relativeSubselectors || rules[0] === SCOPE_TOKEN
+                ? hasAnchor
                 : undefined;
+        /** What `SCOPE_TOKEN` matches. */
+        const scope = anchor ?? finalContext;
+        const isCustomScope = options.pseudos?.["scope"] !== undefined;
+        /** Combinators in `next` that test many elements, and in all `rules`. */
+        let walks = 0;
+        let allWalks: number | undefined;
+        // Relative to the `:has()` element, or to the one context element.
+        const isScopeRelative =
+            !options.adapter.equals &&
+            rules[0] === SCOPE_TOKEN &&
+            scope?.length !== 0 &&
+            !isCustomScope;
+        // A match lies below the parent of the `:scope` element.
+        const isBelowScopeParent =
+            isScopeRelative &&
+            (anchor !== undefined ||
+                rules[1].type === SelectorType.Sibling ||
+                rules[1].type === SelectorType.Adjacent) &&
+            rules.every((rule) => rule.type !== SelectorType.Parent);
 
         for (const rule of rules) {
-            next = compileGeneralSelector(
-                next,
-                rule,
-                options,
-                finalContext,
-                hasExpensiveSubselector,
-                scopeCounter.count > scopesBefore,
-                anchor,
-            );
+            // Each step would run the walks in `next` again, except the last walk's: it starts once per candidate.
+            const isChained =
+                hasExpensiveSubselector ||
+                (walks >= 2 &&
+                    (rule.type !== SelectorType.Descendant ||
+                        walks + 1 <
+                            (allWalks ??= rules.filter(isWalk).length)));
+            // Other matchers must not keep the context nodes in memory.
+            const needsContext =
+                rule.type === SelectorType.Sibling
+                    ? isScopeRelative && rule === rules[1]
+                    : isBelowScopeParent ||
+                      (rule === FLEXIBLE_DESCENDANT_TOKEN &&
+                          !anchor &&
+                          !isCustomScope);
+            next =
+                rule === SCOPE_TOKEN && anchor
+                    ? isAnchor(next, anchor, options)
+                    : compileGeneralSelector(
+                          next,
+                          rule,
+                          options,
+                          rule.type === SelectorType.Pseudo
+                              ? finalContext
+                              : needsContext
+                                ? scope
+                                : undefined,
+                          isChained,
+                          anchor,
+                      );
 
             if (!isUniversal && getQuality(rule) === 0) {
                 hasExpensiveSubselector = true;
+            } else if (isWalk(rule)) {
+                walks++;
             }
 
             // If the sub-selector won't match any elements, skip it.
@@ -249,6 +292,15 @@ export function compileToken<Node, ElementNode extends Node>(
     }
 
     return query;
+}
+
+// Match the element `:has()` checks, also if the user defines `:scope`.
+function isAnchor<Node, ElementNode extends Node>(
+    next: CompiledQuery<ElementNode>,
+    anchor: Node[],
+    { equals }: InternalOptions<Node, ElementNode>,
+): CompiledQuery<ElementNode> {
+    return (element) => equals(anchor[0], element) && next(element);
 }
 
 function or<T>(a: Predicate<T>, b: Predicate<T>): Predicate<T> {

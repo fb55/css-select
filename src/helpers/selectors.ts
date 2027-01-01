@@ -2,6 +2,7 @@ import {
     AttributeAction,
     type AttributeSelector,
     isTraversal as isTraversalBase,
+    type Selector,
     SelectorType,
     type Traversal,
 } from "css-what";
@@ -217,5 +218,32 @@ export function hasScopePseudo(t: InternalSelector): boolean {
         (t.name === "scope" ||
             (Array.isArray(t.data) &&
                 t.data.some((data) => data.some(hasScopePseudo))))
+    );
+}
+
+/**
+ * Lowercase a tag or attribute name. HTML lowercases only the letters A–Z.
+ * @param name - Name to lowercase.
+ * @param xmlMode - Whether to lowercase all letters instead.
+ */
+export function lowerCaseName(name: string, xmlMode?: boolean): string {
+    // Most names are ASCII, where the fast native method gives the same result.
+    return xmlMode || !/\P{ASCII}/u.test(name)
+        ? name.toLowerCase()
+        : name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+}
+
+/**
+ * Copy a parsed selector and the selectors nested in it, as compiling changes
+ * the lists.
+ * @param selector - Selector to copy.
+ */
+export function copySelector(selector: Selector[][]): Selector[][] {
+    return selector.map((rules) =>
+        rules.map((rule) =>
+            rule.type === SelectorType.Pseudo && Array.isArray(rule.data)
+                ? { ...rule, data: copySelector(rule.data) }
+                : rule,
+        ),
     );
 }

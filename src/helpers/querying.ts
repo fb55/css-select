@@ -165,3 +165,41 @@ export function getElementParent<Node, ElementNode extends Node>(
     const parent = adapter.getParent(node);
     return parent != null && adapter.isTag(parent) ? parent : null;
 }
+
+/**
+ * Check the parent of a listed node: after an edit, some adapters still list a
+ * node below its old parent.
+ * @param node - Listed node.
+ * @param parent - Expected parent.
+ * @param adapter - Adapter implementation used for DOM access.
+ * @param equals - Comparison of two nodes.
+ */
+export function hasParent<Node, ElementNode extends Node>(
+    node: ElementNode,
+    parent: Node | null,
+    adapter: Adapter<Node, ElementNode>,
+    equals: InternalOptions<Node, ElementNode>["equals"],
+): boolean {
+    const own = adapter.getParent(node);
+    return (
+        own === parent || (own != null && parent != null && equals(own, parent))
+    );
+}
+
+/**
+ * Check whether a list has a node.
+ * @param nodes - List to search.
+ * @param node - Node to look for.
+ * @param adapter - Adapter implementation used for DOM access.
+ * @param equals - Comparison of two nodes.
+ */
+export function includesNode<Node, ElementNode extends Node>(
+    nodes: Node[],
+    node: Node,
+    adapter: Adapter<Node, ElementNode>,
+    equals: InternalOptions<Node, ElementNode>["equals"],
+): boolean {
+    return adapter.equals
+        ? nodes.some((other) => equals(other, node))
+        : nodes.includes(node);
+}

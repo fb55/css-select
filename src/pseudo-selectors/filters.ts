@@ -5,7 +5,7 @@ import getNCheck from "nth-check";
 import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
-import { getElementParent } from "../helpers/querying.js";
+import { getElementParent, includesNode } from "../helpers/querying.js";
 import type { CompiledQuery, InternalOptions } from "../types.js";
 
 /**
@@ -36,6 +36,9 @@ function isExtendedFilter(tag: string[], range: string[]): boolean {
 /** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
 // oxlint-disable-next-line typescript/no-inferrable-types -- `isolatedDeclarations` needs the type.
 export const nthOfRegex: RegExp = /^(.+?\s)of\s+(.+)$/is;
+
+/** Counts compiled `:scope` filters that read a context. */
+export const scopeFilters = { count: 0 };
 
 /** Unpaired surrogates, which match where a surrogate pair spans elements. */
 const contextualLowercaseRegex = /[\uD800-\uDFFF]/u;
@@ -153,7 +156,7 @@ export const filters: Record<string, Filter> = {
     "nth-of-type": compileNth(false, true),
     "nth-last-of-type": compileNth(true, true),
 
-    // TODO determine the actual root element
+    // Every element without a parent element, so a fragment can have several.
     root(next, { adapter }) {
         return (element) =>
             getElementParent(element, adapter) === null && next(element);
@@ -164,49 +167,33 @@ export const filters: Record<string, Filter> = {
         options: InternalOptions<Node, ElementNode>,
         context: Node[] | undefined,
     ): CompiledQuery<ElementNode> {
-        const { adapter, equals } = options;
-
         if (!context || context.length === 0) {
             // Equivalent to :root
             return filters["root"](next, options, context, "");
         }
 
-        if (context.length === 1 && adapter.isTag(context[0])) {
-            // Callers may replace the element or empty the context.
-            if (!adapter.equals) {
-                return (element) =>
-                    equals(context[0], element) && next(element);
-            }
-            // A custom `equals` gets no `undefined` from an emptied context.
-            return (element) => {
-                const scope = context[0];
-                return (
-                    scope !== undefined &&
-                    equals(scope, element) &&
-                    next(element)
-                );
-            };
+        scopeFilters.count++;
+        const { adapter, equals } = options;
+        if (
+            context.length === 1 &&
+            !adapter.equals &&
+            adapter.isTag(context[0])
+        ) {
+            return (element) => context[0] === element && next(element);
         }
-
-        const hasEquals = !!adapter.equals;
-        const isInContext = hasEquals
-            ? (node: Node) => context.some((scope) => equals(scope, node))
-            : (node: Node) => context.includes(node);
-        // A Document in the context scopes its top-level elements.
+        // Read on the first miss, not for each `:scope` when compiling.
         let hasDocument: boolean | undefined;
         return (element) => {
-            if (hasEquals ? isInContext(element) : context.includes(element)) {
+            if (includesNode(context, element, adapter, equals))
                 return next(element);
-            }
-            if (hasDocument === false) return false;
-            // Read on the first miss, not for each `:scope` when compiling.
             hasDocument ??= !context.every((node) => adapter.isTag(node));
             if (!hasDocument) return false;
+            // A Document in the context scopes its top-level elements.
             const parent = adapter.getParent(element);
             return (
                 parent != null &&
                 !adapter.isTag(parent) &&
-                isInContext(parent) &&
+                includesNode(context, parent, adapter, equals) &&
                 next(element)
             );
         };
