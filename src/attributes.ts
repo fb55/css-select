@@ -39,6 +39,7 @@ function hasSameNonAsciiAt(a: string, b: string, indexes: number[]): boolean {
 function equalsIgnoringCase(value: string): (text: string) => boolean {
     const lower = value.toLowerCase();
     // `toLowerCase` also folds letters such as "Ä", and turns the Kelvin sign into "k".
+    // 75 is "K", and 107 is "k".
     const indexes: number[] = [];
     for (let index = 0; index < value.length; index++) {
         const code = value.charCodeAt(index);
