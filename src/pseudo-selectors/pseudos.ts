@@ -15,10 +15,18 @@ type Pseudo = <Node, ElementNode extends Node>(
  * @see {@link https://www.w3.org/TR/css-text-3/#white-space}
  */
 const documentWhitespaceRegex = /^[ \t\r\n]*$/;
+const leadingIntegerRegex = /^[\t\n\f\r ]*\+?(\d+)/;
 
 // While filters are precompiled, pseudos get called when they are needed
 /** Runtime pseudo selector implementations. */
 export const pseudos: Record<string, Pseudo> = {
+    // A `select` whose `size` parses to more than 1; "01" or "" do not count.
+    "list-box"(element, { adapter }) {
+        const size = adapter.getAttributeValue(element, "size") ?? "";
+        // HTML skips ASCII whitespace only and ignores trailing text.
+        const digits = leadingIntegerRegex.exec(size)?.[1];
+        return adapter.getName(element) === "select" && Number(digits) > 1;
+    },
     empty(element, { adapter }) {
         const children = adapter.getChildren(element);
         return (
