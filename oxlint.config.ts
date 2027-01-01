@@ -326,6 +326,11 @@ export default defineConfig({
             rules: off("import/no-cycle"),
         },
         {
+            // Attribute values are compared by UTF-16 code unit.
+            files: ["src/attributes.ts"],
+            rules: off("unicorn/prefer-code-point"),
+        },
+        {
             files: ["**/*.spec.ts", "test/**"],
             rules: {
                 // Test helpers use mocks and local closures.
