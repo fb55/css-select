@@ -12,35 +12,29 @@ import { createContext, runInContext } from "node:vm";
 import {
     type AnyNode,
     type ChildNode,
-    cloneNode,
     Document,
     Element,
     isTag,
     NodeWithChildren,
 } from "domhandler";
 import { DomUtils, parseDocument } from "htmlparser2";
-import { describe, expect, it } from "vitest";
+import { describe, it } from "vitest";
 
 import * as CSSselect from "../src/index.js";
 
 /** Tests that fail, and why. Remove a line when its tests start to pass. */
 const knownFailures: [tests: RegExp, reason: string][] = [
-    [/: Namespace|\*\|(?:div|T)|svg\|/, "Namespaces are not supported"],
-    [/pseudo-element \(|: Slotted/, "Pseudo-elements are not supported"],
-    [/:target$|':invalid'$/, "These pseudo-classes are not supported"],
-    [/unclosed bracket/, "The parser wants every bracket to be closed"],
-    [/Empty String|Invalid class: \.[.5f]/, "The parser allows these"],
+    [/\*\|div|svg\|/, "Namespaces are not supported"],
+    [/':invalid'$/, "This pseudo-class is not supported"],
     [/^:is\(\)/, "The parser wants an argument"],
-    [/All: :empty/, "Selectors 4 lets `:empty` match with whitespace"],
-    [/^Fragment.*:root$/, "The top element of a fragment counts as a root"],
     [
         /meta element to match :(?:last|only|nth-last)-child(?!\(n)/,
         "htmlparser2 adds no `html` element",
     ],
-    [/ninechars/, "Firefox and Safari fail this as well"],
+    [/ninechars/, "The length of a language subtag is not checked"],
     [/:has\((?:> :scope|:scope \.c|:scope\) \.c.*1$)/, "#1931"],
     [/appended to a disabled/, "#2033"],
-    [/matching no .*:link|':link'$/, "#2034"],
+    [/':link'$/, "#2034"],
 ];
 
 // These options match selectors as the DOM does.
@@ -58,14 +52,8 @@ function closest(
 
 /** The part of the DOM that the tests use. */
 const dom: Record<string, unknown> & ThisType<Element> = {
-    ELEMENT_NODE: 1,
-    defaultView: { DOMException: Error, NodeList: Array, TypeError },
-
     get documentElement() {
         return this.children.find((node) => isTag(node));
-    },
-    get body() {
-        return CSSselect.selectOne("body", this);
     },
     get id() {
         return this.attribs["id"] ?? "";
@@ -86,25 +74,15 @@ const dom: Record<string, unknown> & ThisType<Element> = {
     setAttribute(name: string, value: string) {
         this.attribs[name] = value;
     },
-    setAttributeNS() {
-        // Attributes with a namespace are not supported.
-    },
-    hasAttribute(name: string) {
-        return Object.hasOwn(this.attribs, name);
-    },
     removeAttribute(name: string) {
         Reflect.deleteProperty(this.attribs, name);
     },
     appendChild(child: ChildNode) {
         DomUtils.appendChild(this, child);
     },
-    cloneNode(recursive: boolean) {
-        return cloneNode(this, recursive);
-    },
     createDocumentFragment: () =>
         Object.defineProperty(new Document([]), "nodeType", { value: 11 }),
     createElement: (name: string) => new Element(name, {}),
-    createElementNS: (_: string, name: string) => new Element(name, {}),
     getElementById(id: string) {
         return DomUtils.getElementById(id, this.children);
     },
@@ -139,10 +117,6 @@ Object.defineProperties(
     Object.getOwnPropertyDescriptors(dom),
 );
 
-/** The document that `ParentNode-querySelector-All.html` loads. */
-const content = path.normalize(
-    "dom/nodes/ParentNode-querySelector-All-content.html",
-);
 const root = path.join(import.meta.dirname, "fixtures", "wpt");
 
 function read(file: string) {
@@ -153,14 +127,6 @@ function assertEquals(actual: unknown, expected: unknown, message = "") {
     if (!Object.is(actual, expected)) {
         throw new Error(`Got ${actual}, expected ${expected}. ${message}`);
     }
-}
-
-// The function is the last argument, or the one before a message.
-function assertThrows(...parameters: unknown[]) {
-    const [callback] = parameters
-        .filter((value) => typeof value === "function")
-        .slice(-1);
-    expect(callback).toThrow();
 }
 
 /**
@@ -181,7 +147,6 @@ function run(file: string) {
             ]),
         ),
         document,
-        Node: { ELEMENT_NODE: 1, DOCUMENT_NODE: 9, DOCUMENT_FRAGMENT_NODE: 11 },
         test(runTest: () => void, name: string) {
             try {
                 runTest();
@@ -190,13 +155,7 @@ function run(file: string) {
                 results.push([name, error as Error]);
             }
         },
-        async_test() {
-            // Loads the document that `init` gets below.
-        },
         assert_equals: assertEquals,
-        assert_not_equals(actual: unknown, unexpected: unknown) {
-            assertEquals(Object.is(actual, unexpected), false);
-        },
         assert_true: (actual: unknown, message?: string) => {
             assertEquals(actual, true, message);
         },
@@ -209,8 +168,6 @@ function run(file: string) {
                 assertEquals(value, expected[index]);
             }
         },
-        assert_throws_dom: assertThrows,
-        assert_throws_js: assertThrows,
     });
     for (const script of DomUtils.getElementsByTagName("script", document)) {
         const source = script.attribs["src"];
@@ -221,13 +178,12 @@ function run(file: string) {
             runInContext(read(path.join(folder, source)), context);
         }
     }
-    context["init"]?.({ contentDocument: parseDocument(read(content)) });
     return results;
 }
 
 describe.each(
-    readdirSync(root, { encoding: "utf8", recursive: true }).filter(
-        (file) => file.endsWith(".html") && file !== content,
+    readdirSync(root, { encoding: "utf8", recursive: true }).filter((file) =>
+        file.endsWith(".html"),
     ),
 )("web-platform-tests: %s", (file) => {
     for (const [name, error] of run(file)) {
