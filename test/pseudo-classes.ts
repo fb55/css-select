@@ -36,6 +36,19 @@ it("should reject a long whitespace nth argument without backtracking", () => {
     ).toThrow("n-th rule couldn't be parsed");
 }, 2000);
 
+it.each([":any-link", ":link"])(
+    "%s matches anchors and areas with href, but not link elements",
+    (selector) => {
+        const nodes = parseDOM(
+            '<link rel="stylesheet" href="style.css"><a href=""></a><area href="#map"><a></a><area>',
+        );
+        expect(CSSselect.selectAll(selector, nodes)).toEqual([
+            nodes[1],
+            nodes[2],
+        ]);
+    },
+);
+
 it.each(["checkbox", "file", "image", "password", "radio"])(
     ":%s matches only inputs of that type",
     (type) => {
