@@ -2,8 +2,13 @@ import assert from "node:assert";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-import type { ChildNode } from "domhandler";
-import { type Document, Element, isTag, Text } from "domhandler";
+import {
+    type ChildNode,
+    type Document,
+    Element,
+    isTag,
+    Text,
+} from "domhandler";
 import * as DomUtils from "domutils";
 import { type ParserOptions, parseDocument } from "htmlparser2";
 
@@ -15,7 +20,8 @@ export function getDocumentFromPath(
     file: string,
     options?: ParserOptions,
 ): Document {
-    const filePath = path.join(__dirname, "..", "fixtures", file);
+    const filePath = path.join(import.meta.dirname, "..", "fixtures", file);
+    // oxlint-disable-next-line node/no-sync -- The tests read their documents while they load.
     return parseDocument(readFileSync(filePath, "utf8"), options);
 }
 

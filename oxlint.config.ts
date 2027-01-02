@@ -79,20 +79,13 @@ export default defineConfig({
         eqeqeq: ["error", "smart"],
         "one-var": ["error", "never"],
         "func-style": ["error", "declaration", { allowTypeAnnotation: true }],
-        // In a module, a function declared in a block is scoped to that block.
+        // Contradicts func-style, which asks for declarations. In a module, one in a block is scoped to that block.
         "no-inner-declarations": [
             "error",
             "functions",
             { blockScopedFunctions: "allow" },
         ],
-        "prefer-arrow-callback": ["error", { allowNamedFunctions: true }],
         "prefer-destructuring": ["error", { object: true, array: false }],
-        "capitalized-comments": [
-            "error",
-            "always",
-            // (Lines continuing a comment continue its sentence.)
-            { ignorePattern: "oxfmt-ignore", ignoreConsecutiveComments: true },
-        ],
         yoda: ["error", "never"],
         "no-unused-vars": [
             "error",
@@ -100,10 +93,6 @@ export default defineConfig({
         ],
         // `_compileUnsafe` is public API.
         "no-underscore-dangle": ["error", { allow: ["_compileUnsafe"] }],
-        "unicorn/numeric-separators-style": [
-            "error",
-            { hexadecimal: { onlyIfContainsSeparator: true } },
-        ],
         "typescript/explicit-member-accessibility": [
             "error",
             { accessibility: "no-public" },
@@ -112,14 +101,7 @@ export default defineConfig({
             "error",
             { ignoreArrowShorthand: true },
         ],
-        "typescript/no-unnecessary-condition": [
-            "error",
-            { allowConstantLoopConditions: "only-allowed-literals" },
-        ],
-        "typescript/switch-exhaustiveness-check": [
-            "error",
-            { considerDefaultExhaustiveForUnions: true },
-        ],
+        "typescript/no-unnecessary-condition": "error",
         "vitest/consistent-test-filename": [
             "error",
             { pattern: String.raw`\.spec\.ts$` },
@@ -198,9 +180,7 @@ export default defineConfig({
         // Labelled loops leave nested selector scans without extra flags.
         ...off("no-labels"),
         // Some regexes match UTF-16 code units, including lone surrogates.
-        ...off("require-unicode-regexp", "prefer-named-capture-group"),
-        // Switches over selector types return in every case, as `noImplicitReturns` checks.
-        ...off("typescript/consistent-return"),
+        ...off("require-unicode-regexp"),
         // Escaped strings keep the backslashes of the CSS they build or match.
         ...off("unicorn/prefer-string-raw"),
         // Modern syntax and the runtime's features are fine.
@@ -209,12 +189,8 @@ export default defineConfig({
             "no-ternary",
             "no-nested-ternary",
             "unicorn/no-nested-ternary",
-            "promise/avoid-new",
-            "node/no-sync",
             "import/no-nodejs-modules",
         ),
-        // Use the type-aware rule so returning an existing promise also counts.
-        "require-await": "off",
         "typescript/require-await": "error",
         // Sizes, and orders that do not follow the code's structure.
         ...off(
@@ -222,8 +198,6 @@ export default defineConfig({
             "max-statements",
             "max-lines",
             "max-lines-per-function",
-            "max-classes-per-file",
-            "unicorn/max-nested-calls",
             "sort-keys",
             "no-inline-comments",
             "init-declarations",
@@ -244,27 +218,27 @@ export default defineConfig({
             "import/group-exports",
             "import/exports-last",
         ),
-        // The formatter writes hex digits in lowercase.
+        // Contradicts oxfmt, which writes hex digits in lowercase.
         ...off("unicorn/number-literal-case"),
-        // TypeScript declares types for parameters, returns, yields, and throws.
-        ...off(
-            "jsdoc/require-param-type",
-            "jsdoc/require-returns-type",
-            "jsdoc/require-yields-type",
-            "jsdoc/require-throws-type",
-        ),
+        // TypeScript declares types for parameters and returns.
+        ...off("jsdoc/require-param-type", "jsdoc/require-returns-type"),
         // Keep existing parameter types.
         ...off("typescript/prefer-readonly-parameter-types"),
         // Keep Vitest's explicit imports and direct assertions.
         ...off(
             "vitest/prefer-expect-assertions",
             "vitest/no-importing-vitest-globals",
-            "vitest/prefer-describe-function-title",
         ),
-        // Existing suites share setup and use structural and truthiness assertions.
         ...off(
+            // Contradicts vitest/valid-title, which rejects a function as a title.
+            "vitest/prefer-describe-function-title",
+            // Contradicts vitest/require-hook, which asks for setup in hooks.
             "vitest/no-hooks",
-            "vitest/prefer-strict-equal",
+            // Contradicts vitest/prefer-called-times.
+            "vitest/prefer-called-once",
+        ),
+        // Existing suites use truthiness assertions.
+        ...off(
             "vitest/prefer-strict-boolean-matchers",
             "vitest/max-expects",
             "vitest/prefer-to-be-truthy",
@@ -272,7 +246,6 @@ export default defineConfig({
         ),
         // Not yet applied to this code: each needs its own change to it.
         ...off(
-            "no-duplicate-imports",
             "no-implicit-coercion",
             "no-shadow",
             "no-warning-comments",
@@ -280,14 +253,9 @@ export default defineConfig({
             "import/no-namespace",
             "jsdoc/require-returns",
             "typescript/explicit-function-return-type",
-            "typescript/no-base-to-string",
             "typescript/no-deprecated",
-            "typescript/no-duplicate-type-constituents",
             "typescript/no-unnecessary-type-assertion",
-            "typescript/no-unnecessary-type-parameters",
             "typescript/no-unsafe-type-assertion",
-            "typescript/prefer-regexp-exec",
-            "typescript/restrict-template-expressions",
             "typescript/strict-boolean-expressions",
             "unicorn/prefer-string-replace-all",
             "unicorn/prefer-string-slice",
@@ -315,9 +283,7 @@ export default defineConfig({
             },
         },
         {
-            // Pseudo-classes import `compileToken` to compile the selectors
-            // inside them, which closes a cycle with the compiler. It only
-            // runs once every module has loaded.
+            // Pseudo-classes import `compileToken` to compile the selectors inside them, which closes a cycle with the compiler. It only runs once every module has loaded.
             files: [
                 "src/compile.ts",
                 "src/general.ts",
@@ -337,27 +303,12 @@ export default defineConfig({
                 ...off("unicorn/prefer-query-selector"),
                 // Not yet applied to the tests: each needs its own change to them.
                 ...off(
-                    "new-cap",
                     "import/first",
-                    "import/no-duplicates",
-                    "typescript/dot-notation",
                     "typescript/method-signature-style",
                     "typescript/no-unsafe-argument",
-                    "typescript/no-unsafe-call",
-                    "typescript/no-unsafe-enum-comparison",
-                    "typescript/no-unsafe-member-access",
                     "typescript/no-unsafe-return",
                     "unicorn/prefer-at",
-                    "unicorn/prefer-module",
                     "vitest/no-conditional-in-test",
-                    "vitest/no-disabled-tests",
-                    "vitest/prefer-called-once",
-                    "vitest/prefer-comparison-matcher",
-                    "vitest/prefer-to-be",
-                    "vitest/prefer-to-have-length",
-                    "vitest/require-hook",
-                    "vitest/require-to-throw-message",
-                    "vitest/require-top-level-describe",
                 ),
             },
         },

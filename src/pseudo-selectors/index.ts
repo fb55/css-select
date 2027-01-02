@@ -39,7 +39,7 @@ export function compilePseudoSelector<Node, ElementNode extends Node>(
 
     if (Array.isArray(data)) {
         if (!Object.hasOwn(subselects, name)) {
-            throw new Error(`Unknown pseudo-class :${name}(${data})`);
+            throw new Error(`Unknown pseudo-class :${name}`);
         }
 
         return subselects[name](next, data, options, context);

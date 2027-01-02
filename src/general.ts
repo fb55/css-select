@@ -45,6 +45,7 @@ function getScopeParent<Node, ElementNode extends Node>(
  * @param anchor - The context, if it holds the element `:has()` checks and the
  * selector can depend on it; answers are kept per element.
  */
+// oxlint-disable-next-line typescript/consistent-return -- Every type of selector returns or throws; TypeScript checks that none is missing.
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
     selector: InternalSelector,

@@ -24,7 +24,7 @@ export function findAll<Node, ElementNode extends Node>(
     /** The index of the next node within `currentNodes`. */
     let currentIndex = 0;
 
-    while (true) {
+    for (;;) {
         // First, check if the current array has any more elements to look at.
         if (currentIndex >= currentNodes.length) {
             // If we have no more arrays to look at, we are done.
@@ -90,7 +90,7 @@ export function findOne<Node, ElementNode extends Node>(
     /** The index of the next node within `currentNodes`. */
     let currentIndex = 0;
 
-    while (true) {
+    for (;;) {
         // First, check if the current array has any more elements to look at.
         if (currentIndex >= currentNodes.length) {
             // If we have no more arrays to look at, we are done.

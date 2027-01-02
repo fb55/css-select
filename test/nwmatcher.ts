@@ -32,7 +32,9 @@ function select(query: string, contextNode: Node[] | Node = document): Node[] {
 describe("NWMatcher", () => {
     // Test whether our helper above throws
     it("should throw when getting an element by an invalid ID", () => {
-        expect(() => getById("foo")).toThrow();
+        expect(() => getById("foo")).toThrow(
+            "Did not find element with ID foo",
+        );
     });
 
     describe("Basic Selectors", () => {
@@ -180,6 +182,7 @@ describe("NWMatcher", () => {
             );
         });
 
+        // oxlint-disable-next-line vitest/no-disabled-tests -- The second selector finds nothing: the value of `xml:lang` is compared with its case.
         it.skip('E[foo|="en"]', () => {
             expect(select('*[xml:lang|="es"]')[0]).toBe(getById("item_3"));
             expect(select('*[xml:lang|="ES"]')[0]).toBe(getById("item_3"));

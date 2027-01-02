@@ -1,10 +1,10 @@
 import type { Document, Element, Node } from "domhandler";
 import { expect } from "vitest";
 
-import { selectAll as CSSselect } from "../../src/index.js";
+import { selectAll } from "../../src/index.js";
 import * as helper from "./helper.js";
 
-let document = helper.getDocument("sizzle.html");
+let document: helper.SimpleDocument;
 
 export function loadDocument(): helper.SimpleDocument {
     document = helper.getDocument("sizzle.html");
@@ -34,7 +34,7 @@ export function t(
     expectedIds: string[],
     context: Node[] | Node | null = document,
 ): void {
-    const actual = CSSselect(selector, context) as Element[];
+    const actual = selectAll(selector, context) as Element[];
     const actualIds = actual.map((element) => element.attribs["id"]);
 
     // Should not contain falsy values

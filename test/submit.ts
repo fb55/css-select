@@ -61,6 +61,6 @@ describe(":submit", () => {
             CSSselect.selectAll<AnyNode, Element>(":submit", dom).map(
                 (element) => element.attribs["id"],
             ),
-        ).toEqual(["submit", "wrapped"]);
+        ).toStrictEqual(["submit", "wrapped"]);
     });
 });

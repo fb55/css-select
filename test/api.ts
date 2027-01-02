@@ -659,7 +659,7 @@ describe("API", () => {
             expect(CSSselect.selectOne("div", div, { context: div })).toBe(
                 div[0],
             );
-            expect(CSSselect.selectOne("div", div, { context: p })).toBe(null);
+            expect(CSSselect.selectOne("div", div, { context: p })).toBeNull();
             expect(
                 CSSselect.selectAll("p", div, { context: div }),
             ).toStrictEqual(p);
@@ -814,7 +814,7 @@ describe("API", () => {
                     mixedCaseDom,
                     { lowerCaseAttributeNames: false },
                 ).map((element) => element.name),
-            ).toEqual(["input"]);
+            ).toStrictEqual(["input"]);
             expect(
                 CSSselect.selectAll('[lin\u{212A}="a"]', mixedCaseDom, {
                     lowerCaseAttributeNames: false,
