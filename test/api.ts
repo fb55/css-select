@@ -488,13 +488,13 @@ describe("API", () => {
             expect(
                 CSSselect.selectAll("*, :scope + :not(*)", first),
             ).toStrictEqual([]);
-            // This `:has()` argument doesn't match every element, so it needs the original flag.
+            // No element has a `p` after `:scope` below it, and `+ :not(*)` matches nothing.
             expect(
                 CSSselect.selectAll(
                     ":has(:is(:scope) + p, + :not(*))",
                     document,
                 ),
-            ).toStrictEqual([first]);
+            ).toStrictEqual([]);
 
             const compiled = CSSselect.compile(
                 "*, :scope + p",

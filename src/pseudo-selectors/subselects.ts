@@ -12,10 +12,10 @@ import type {
     InternalSelector,
 } from "../types.js";
 import { aliases } from "./aliases.js";
-import { nthOfRegex } from "./filters.js";
+import { nthOfRegex, scopeFilters } from "./filters.js";
 
 /** Used as a placeholder for :has. Will be replaced with the actual element. */
-export const PLACEHOLDER_ELEMENT = {};
+const PLACEHOLDER_ELEMENT = {};
 
 type Subselect = <Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -67,7 +67,7 @@ function isContextDependent<Node, ElementNode extends Node>(
  * @param options.pseudos - User-defined pseudo-classes, which may be aliases.
  * @returns The nested selector, or an empty list.
  */
-export function getNestedSelector<Node, ElementNode extends Node>(
+function getNestedSelector<Node, ElementNode extends Node>(
     token: InternalSelector,
     { pseudos }: InternalOptions<Node, ElementNode>,
 ): Selector[][] {
@@ -128,20 +128,23 @@ export const subselects: Record<string, Subselect> = {
         next: CompiledQuery<ElementNode>,
         subselect: Selector[][],
         options: InternalOptions<Node, ElementNode>,
+        context: Node[] | undefined,
     ): CompiledQuery<ElementNode> {
         const { adapter } = options;
 
         const copiedOptions = copyOptions(options);
-        copiedOptions.relativeSelector = true;
 
         // With `relativeSubselectors`, nested selectors are relative to the element too.
-        const context =
+        const anchor =
             options.relativeSubselectors ||
             subselect.some((s) => s.some(isTraversal))
                 ? // Used as a placeholder. Will be replaced with the actual element.
                   [PLACEHOLDER_ELEMENT as unknown as ElementNode]
                 : undefined;
-        const shouldSkipCache = isContextDependent(subselect, options);
+        copiedOptions.relativeSelector = !!anchor;
+        copiedOptions.hasAnchor = anchor ?? [];
+        const isDependent = isContextDependent(subselect, options);
+        const scopesBefore = scopeFilters.count;
 
         const compiled = compileToken(subselect, copiedOptions, context, true);
 
@@ -149,16 +152,22 @@ export const subselects: Record<string, Subselect> = {
             return boolbase.falseFunc;
         }
 
+        // The caller can change a context array, which `:scope` reads, also in an alias or after `of`.
+        const shouldSkipCache =
+            isDependent || scopeFilters.count > scopesBefore;
+
         // If `compiled` is `trueFunc`, we can skip this.
-        if (context && compiled !== boolbase.trueFunc) {
-            // oxlint-disable-next-line func-style -- A declaration loses the narrowing of `context`.
+        if (anchor && compiled !== boolbase.trueFunc) {
+            // oxlint-disable-next-line func-style -- A declaration loses the narrowing of `anchor`.
             const hasOneFrom = (element: ElementNode, elements: Node[]) => {
-                context[0] = element;
+                // A matcher may run this query again from inside it.
+                const previous = anchor[0];
+                anchor[0] = element;
                 try {
                     return findOne(compiled, elements, options) !== null;
                 } finally {
-                    // Don't keep the last checked element's document alive.
-                    context[0] = PLACEHOLDER_ELEMENT as unknown as ElementNode;
+                    // The outermost call puts the placeholder back, so no document stays alive.
+                    anchor[0] = previous;
                 }
             };
 

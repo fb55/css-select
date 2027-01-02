@@ -514,7 +514,7 @@ describe(":has", () => {
     );
 
     it.each([true, false])(
-        "should not match the :has anchor with the first compound of its argument, unless :scope is explicit (cacheResults: %s)",
+        "should not match the :has anchor with the first compound of its argument (cacheResults: %s)",
         (cacheResults) => {
             const [outer] = parseDocument(
                 '<div class="c"><span class="b c"><input disabled></span></div>',
@@ -529,10 +529,18 @@ describe(":has", () => {
                 const selector = ":has(:is(.c .b) :disabled)";
                 expect(CSSselect.is(outer, selector, options)).toBe(true);
                 expect(CSSselect.is(anchor, selector, options)).toBe(false);
-                // An explicit :scope keeps its inclusive descendant step.
+                // Without a query scope, :scope matches :root (`outer`), not the :has anchor.
                 expect(
                     CSSselect.is(anchor, ":has(:scope .c :disabled)", options),
-                ).toBe(true);
+                ).toBe(false);
+                // Outside :has(), an explicit :scope with an array context keeps its inclusive descendant step.
+                expect(
+                    CSSselect.selectAll(
+                        ":scope .c :disabled",
+                        [anchor],
+                        options,
+                    ),
+                ).toHaveLength(1);
             }
         },
     );

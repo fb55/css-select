@@ -5,7 +5,7 @@ import getNCheck from "nth-check";
 import { compileToken } from "../compile.js";
 import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
-import { getElementParent } from "../helpers/querying.js";
+import { getElementParent, includesNode } from "../helpers/querying.js";
 import type { CompiledQuery, InternalOptions } from "../types.js";
 
 /**
@@ -36,6 +36,9 @@ function isExtendedFilter(tag: string[], range: string[]): boolean {
 /** @see {@link https://www.w3.org/TR/selectors-4/#the-nth-child-pseudo} */
 // oxlint-disable-next-line typescript/no-inferrable-types -- `isolatedDeclarations` needs the type.
 export const nthOfRegex: RegExp = /^(.+?\s)of\s+(.+)$/is;
+
+/** Counts compiled `:scope` filters that read a context. */
+export const scopeFilters = { count: 0 };
 
 /** Unpaired surrogates, which match where a surrogate pair spans elements. */
 const contextualLowercaseRegex = /[\uD800-\uDFFF]/u;
@@ -164,19 +167,36 @@ export const filters: Record<string, Filter> = {
         options: InternalOptions<Node, ElementNode>,
         context: Node[] | undefined,
     ): CompiledQuery<ElementNode> {
-        const { equals } = options;
-
         if (!context || context.length === 0) {
             // Equivalent to :root
             return filters["root"](next, options, context, "");
         }
 
-        if (context.length === 1) {
-            // NOTE: can't be unpacked, as :has uses this for side-effects
-            return (element) => equals(context[0], element) && next(element);
+        scopeFilters.count++;
+        const { adapter, equals } = options;
+        if (
+            context.length === 1 &&
+            !adapter.equals &&
+            adapter.isTag(context[0])
+        ) {
+            return (element) => context[0] === element && next(element);
         }
-
-        return (element) => context.includes(element) && next(element);
+        // Read on the first miss, not for each `:scope` when compiling.
+        let hasDocument: boolean | undefined;
+        return (element) => {
+            if (includesNode(context, element, adapter, equals))
+                return next(element);
+            hasDocument ??= !context.every((node) => adapter.isTag(node));
+            if (!hasDocument) return false;
+            // A Document in the context scopes its top-level elements.
+            const parent = adapter.getParent(element);
+            return (
+                parent != null &&
+                !adapter.isTag(parent) &&
+                includesNode(context, parent, adapter, equals) &&
+                next(element)
+            );
+        };
     },
 
     lang(next, { adapter }, _context, code) {

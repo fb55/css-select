@@ -1,7 +1,11 @@
 import { SelectorType } from "css-what";
 
 import { attributeRules } from "./attributes.js";
-import { getElementParent, hasParent } from "./helpers/querying.js";
+import {
+    getElementParent,
+    hasParent,
+    includesNode,
+} from "./helpers/querying.js";
 import { answersOf, isObject } from "./helpers/search.js";
 import { lowerCaseName } from "./helpers/selectors.js";
 import { compilePseudoSelector } from "./pseudo-selectors/index.js";
@@ -38,12 +42,12 @@ function getScopeParent<Node, ElementNode extends Node>(
  * @param next - Matcher to run after this matcher succeeds.
  * @param selector - Selector used to match elements.
  * @param options - Options that control this operation.
- * @param context - Context nodes, for a pseudo-class or a walk that ends at the
- * parent of the `:scope` element.
+ * @param context - Context nodes, for a pseudo-class, `_flexibleDescendant` or
+ * a walk that ends at the parent of the `:scope` element.
  * @param isChained - Whether walks store answers from their first element, as
  * the tests of `next` are costly and repeat.
- * @param anchor - The context, if it holds the element `:has()` checks and the
- * selector can depend on it; answers are kept per element.
+ * @param anchor - Holder of the element `:has()` checks, if the selector can
+ * depend on it; answers are kept per element.
  */
 export function compileGeneralSelector<Node, ElementNode extends Node>(
     next: CompiledQuery<ElementNode>,
@@ -174,7 +178,13 @@ export function compileGeneralSelector<Node, ElementNode extends Node>(
             if (selector.type === SelectorType.Descendant) return isDescendant;
 
             // Include element itself, only used while querying an array
-            return (element) => next(element) || isDescendant(element);
+            return (element) =>
+                // `:scope` is also the root element of a Document in the array, which isn't inside itself.
+                ((anchor !== undefined ||
+                    !context?.length ||
+                    includesNode(context, element, adapter, equals)) &&
+                    next(element)) ||
+                isDescendant(element);
         }
         case SelectorType.Parent: {
             return function isParent(element: ElementNode): boolean {

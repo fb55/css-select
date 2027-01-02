@@ -10,6 +10,7 @@ import * as DomUtils from "domutils";
 import { compileToken } from "./compile.js";
 import { findAll, findOne, getNextSiblings } from "./helpers/querying.js";
 import { inSearch, newSearch, searchOnCall } from "./helpers/search.js";
+import { copySelector } from "./helpers/selectors.js";
 import type {
     Adapter,
     CompiledQuery,
@@ -123,7 +124,7 @@ export function _compileUnsafe<Node, ElementNode extends Node>(
     context?: Node[] | Node,
 ): CompiledQuery<ElementNode> {
     return compileToken<Node, ElementNode>(
-        typeof selector === "string" ? parse(selector) : selector,
+        typeof selector === "string" ? parse(selector) : copySelector(selector),
         convertOptionFormats(options),
         context,
         false,
@@ -189,11 +190,12 @@ export function prepareContext<Node, ElementNode extends Node>(
                 ...getNextSiblings(elements, adapter),
             ];
         }
-        elements = appendNextSiblings(elements, adapter);
+        return adapter.removeSubsets(appendNextSiblings(elements, adapter));
     }
 
+    // `:scope` still needs every node of the context, and `removeSubsets` may change its argument.
     return Array.isArray(elements)
-        ? adapter.removeSubsets(elements)
+        ? adapter.removeSubsets([...elements])
         : adapter.getChildren(elements);
 }
 

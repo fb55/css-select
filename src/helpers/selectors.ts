@@ -2,6 +2,7 @@ import {
     AttributeAction,
     type AttributeSelector,
     isTraversal as isTraversalBase,
+    type Selector,
     SelectorType,
     type Traversal,
 } from "css-what";
@@ -230,4 +231,19 @@ export function lowerCaseName(name: string, xmlMode?: boolean): string {
     return xmlMode || !/\P{ASCII}/u.test(name)
         ? name.toLowerCase()
         : name.replace(/[A-Z]+/g, (letters) => letters.toLowerCase());
+}
+
+/**
+ * Copy a parsed selector and the selectors nested in it, as compiling changes
+ * the lists.
+ * @param selector - Selector to copy.
+ */
+export function copySelector(selector: Selector[][]): Selector[][] {
+    return selector.map((rules) =>
+        rules.map((rule) =>
+            rule.type === SelectorType.Pseudo && Array.isArray(rule.data)
+                ? { ...rule, data: copySelector(rule.data) }
+                : rule,
+        ),
+    );
 }

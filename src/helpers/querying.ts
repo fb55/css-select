@@ -185,3 +185,21 @@ export function hasParent<Node, ElementNode extends Node>(
         own === parent || (own != null && parent != null && equals(own, parent))
     );
 }
+
+/**
+ * Check whether a list has a node.
+ * @param nodes - List to search.
+ * @param node - Node to look for.
+ * @param adapter - Adapter implementation used for DOM access.
+ * @param equals - Comparison of two nodes.
+ */
+export function includesNode<Node, ElementNode extends Node>(
+    nodes: Node[],
+    node: Node,
+    adapter: Adapter<Node, ElementNode>,
+    equals: InternalOptions<Node, ElementNode>["equals"],
+): boolean {
+    return adapter.equals
+        ? nodes.some((other) => equals(other, node))
+        : nodes.includes(node);
+}

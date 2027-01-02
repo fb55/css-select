@@ -53,6 +53,10 @@ describe("sortRules", () => {
         ).toBe(
             ":contains(a):icontains(a):has(div):is(foo bar):not(:empty):empty:is([foo]):is(div)",
         );
+        // An empty `:contains()` matches every element, so it runs first.
+        expect(parseSortStringify(":contains(''):has(i)")).toBe(
+            ":has(i):contains()",
+        );
     });
 
     it("should support traversals", () => {
@@ -159,7 +163,7 @@ describe("sortRules", () => {
         expect(required).not.toHaveBeenCalled();
     });
 
-    it("keeps cached results of `:has()` apart next to an empty `:contains()`", () => {
+    it("resolves `:scope` in `of S` inside `:has()` against the query scope", () => {
         const document = parseDocument(
             "<main class=a><div><i></i></div><p class=a><i></i></p></main>",
         );
@@ -169,7 +173,8 @@ describe("sortRules", () => {
                 ":has(> :is(.a:nth-child(n of :scope):contains('') i))",
                 document,
             ),
-        ).toStrictEqual(selectAll("p", document));
+            // `:scope` in a `:has()` argument is the query's scope, here the root.
+        ).toStrictEqual(selectAll("main > *", document));
     });
 
     it("reads the context for `:scope` only after an attribute test passed", () => {

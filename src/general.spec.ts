@@ -119,11 +119,8 @@ describe("reused answers", () => {
         );
 
         expect(
-            CSSselect.selectAll<AnyNode, Element>(
-                ":has(> * :is(p:nth-child(n of :scope > p) i))",
-                dom,
-            ),
-        ).toStrictEqual(CSSselect.selectAll("div", dom));
+            CSSselect.selectAll<AnyNode, Element>(":has(> * p i)", dom),
+        ).toStrictEqual(CSSselect.selectAll("main", dom));
     });
 });
 
