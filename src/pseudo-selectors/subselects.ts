@@ -6,7 +6,11 @@ import { cacheParentResults } from "../helpers/cache.js";
 import { copyOptions } from "../helpers/options.js";
 import { findOne, getNextSiblings } from "../helpers/querying.js";
 import { hasScopePseudo, isTraversal } from "../helpers/selectors.js";
-import type { CompiledQuery, InternalOptions } from "../types.js";
+import type {
+    CompiledQuery,
+    InternalOptions,
+    InternalSelector,
+} from "../types.js";
 import { aliases } from "./aliases.js";
 import { nthOfRegex } from "./filters.js";
 
@@ -63,8 +67,8 @@ function isContextDependent<Node, ElementNode extends Node>(
  * @param options.pseudos - User-defined pseudo-classes, which may be aliases.
  * @returns The nested selector, or an empty list.
  */
-function getNestedSelector<Node, ElementNode extends Node>(
-    token: Selector,
+export function getNestedSelector<Node, ElementNode extends Node>(
+    token: InternalSelector,
     { pseudos }: InternalOptions<Node, ElementNode>,
 ): Selector[][] {
     if (token.type !== SelectorType.Pseudo) return [];

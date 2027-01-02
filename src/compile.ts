@@ -7,9 +7,13 @@ import {
     getQuality,
     hasScopePseudo,
     isTraversal,
+    lowerCaseName,
     sortRules,
 } from "./helpers/selectors.js";
-import { PLACEHOLDER_ELEMENT } from "./pseudo-selectors/subselects.js";
+import {
+    getNestedSelector,
+    PLACEHOLDER_ELEMENT,
+} from "./pseudo-selectors/subselects.js";
 import type {
     CompiledQuery,
     InternalOptions,
@@ -59,6 +63,33 @@ function absolutize<Node, ElementNode extends Node>(
 
         t.unshift(SCOPE_TOKEN);
     }
+}
+
+/**
+ * Check whether tokens include `:scope`, also in an alias or after `of`.
+ * @param rules - Selector tokens under inspection.
+ * @param options - Options of the selector, used for its aliases.
+ */
+function dependsOnScope<Node, ElementNode extends Node>(
+    rules: InternalSelector[],
+    options: InternalOptions<Node, ElementNode>,
+): boolean {
+    return rules.some(
+        (rule) =>
+            hasScopePseudo(rule) ||
+            getNestedSelector(rule, options).some((nested) =>
+                dependsOnScope(nested, options),
+            ),
+    );
+}
+
+// Whether a rule is a combinator that tests many elements.
+function isWalk({ type }: InternalSelector): boolean {
+    return (
+        type === SelectorType.Descendant ||
+        type === "_flexibleDescendant" ||
+        type === SelectorType.Sibling
+    );
 }
 
 /**
@@ -112,7 +143,9 @@ export function compileToken<Node, ElementNode extends Node>(
         const { adapter, xmlMode, lowerCaseTags } = options;
         const names = new Set(
             token.map(([{ name }]) =>
-                !xmlMode || lowerCaseTags ? name.toLowerCase() : name,
+                (lowerCaseTags ?? !xmlMode)
+                    ? lowerCaseName(name, xmlMode)
+                    : name,
             ),
         );
         function isMatch(element: ElementNode): boolean {
@@ -157,20 +190,57 @@ export function compileToken<Node, ElementNode extends Node>(
 
         let next = rootFunction;
         let hasExpensiveSubselector = false;
-        const hasScope = !isUniversal && rules.some(hasScopePseudo);
+        // `:has()` compiles its argument with a placeholder as the context.
+        const isInHas = finalContext?.[0] === PLACEHOLDER_ELEMENT;
+        const anchor =
+            isInHas &&
+            (options.relativeSubselectors || dependsOnScope(rules, options))
+                ? finalContext
+                : undefined;
+        /** Combinators in `next` that test many elements, and in all `rules`. */
+        let walks = 0;
+        let allWalks: number | undefined;
+        // Relative to the `:has()` element, or to the one context element.
+        const isScopeRelative =
+            !options.adapter.equals &&
+            rules[0] === SCOPE_TOKEN &&
+            finalContext?.length !== 0 &&
+            options.pseudos?.["scope"] === undefined;
+        // A match lies below the parent of the `:scope` element.
+        const isBelowScopeParent =
+            isScopeRelative &&
+            (isInHas ||
+                rules[1].type === SelectorType.Sibling ||
+                rules[1].type === SelectorType.Adjacent) &&
+            rules.every((rule) => rule.type !== SelectorType.Parent);
 
         for (const rule of rules) {
+            // Each step would run the walks in `next` again, except the last walk's: it starts once per candidate.
+            const isChained =
+                hasExpensiveSubselector ||
+                (walks >= 2 &&
+                    (rule.type !== SelectorType.Descendant ||
+                        walks + 1 <
+                            (allWalks ??= rules.filter(isWalk).length)));
+            // Other matchers must not keep the context nodes in memory.
+            const needsContext =
+                rule.type === SelectorType.Pseudo ||
+                (rule.type === SelectorType.Sibling
+                    ? isScopeRelative && rule === rules[1]
+                    : isBelowScopeParent);
             next = compileGeneralSelector(
                 next,
                 rule,
                 options,
-                finalContext,
-                hasExpensiveSubselector,
-                hasScope,
+                needsContext ? finalContext : undefined,
+                isChained,
+                anchor,
             );
 
             if (!isUniversal && getQuality(rule) === 0) {
                 hasExpensiveSubselector = true;
+            } else if (isWalk(rule)) {
+                walks++;
             }
 
             // If the sub-selector won't match any elements, skip it.

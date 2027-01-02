@@ -710,6 +710,40 @@ describe("API", () => {
             ).toHaveLength(1);
         });
 
+        it.each(["\u{C5}", "\u{130}", "\u{212A}"])(
+            "should lowercase only A-Z in HTML names, and all letters in XML: %s",
+            (letter) => {
+                const markup = `<X-${letter} DATA-${letter}></X-${letter}>`;
+                // Browsers and parse5 build this tree for `markup`.
+                const htmlDom = parseDocument(
+                    `<x-${letter} data-${letter}></x-${letter}>`,
+                    { lowerCaseTags: false, lowerCaseAttributeNames: false },
+                );
+                const xmlOptions = {
+                    xmlMode: true,
+                    lowerCaseTags: true,
+                    lowerCaseAttributeNames: true,
+                };
+                const xmlDom = parseDocument(markup, xmlOptions);
+
+                for (const selector of [
+                    `X-${letter}`,
+                    `b, i, X-${letter}`,
+                    `[DATA-${letter}]`,
+                ]) {
+                    expect(
+                        CSSselect.selectAll(selector, htmlDom),
+                    ).toStrictEqual(htmlDom.children);
+                    expect(
+                        CSSselect.selectAll(selector.toLowerCase(), htmlDom),
+                    ).toStrictEqual([]);
+                    expect(
+                        CSSselect.selectAll(selector, xmlDom, xmlOptions),
+                    ).toStrictEqual(xmlDom.children);
+                }
+            },
+        );
+
         it("should respect lowerCaseTags: false when xmlMode is disabled", () => {
             const mixedCaseDom = parseDocument(
                 "<svg><linearGradient></linearGradient></svg>",
@@ -726,6 +760,11 @@ describe("API", () => {
                     lowerCaseTags: false,
                 }),
             ).toHaveLength(0);
+            expect(
+                CSSselect.selectAll("linearGradient, b, i", mixedCaseDom, {
+                    lowerCaseTags: false,
+                }),
+            ).toHaveLength(1);
             expect(
                 CSSselect.selectAll("svg:has(linearGradient)", mixedCaseDom, {
                     xmlMode: false,
