@@ -31,7 +31,6 @@ const knownFailures: [tests: RegExp, reason: string][] = [
     [/ninechars/, "The length of a language subtag is not checked"],
     [/:has\((?:> :scope|:scope \.c|:scope\) \.c.*1$)/, "#1931"],
     [/appended to a disabled/, "#2033"],
-    [/':link'$/, "#2034"],
 ];
 
 // These options match selectors as the DOM does.

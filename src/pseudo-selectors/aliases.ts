@@ -26,7 +26,7 @@ const requirableInput = `input:not(${nonRequirableTypes})`;
 export const aliases: Record<string, string> = {
     // Links
 
-    "any-link": ":is(a, area, link)[href]",
+    "any-link": ":is(a, area)[href]",
     link: ":any-link:not(:visited)",
 
     // Forms
