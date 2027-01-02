@@ -25,7 +25,7 @@ import * as CSSselect from "../src/index.js";
 
 /** Tests that fail, and why. Remove a line when its tests start to pass. */
 const knownFailures: [tests: RegExp, reason: string][] = [
-    [/\*\|div|svg\|/, "Namespaces are not supported"],
+    [/\*\|div|svg\|/, "Selectors such as `svg|a` are not supported"],
     [/':invalid'$/, "This pseudo-class is not supported"],
     [/^:is\(\)/, "The parser wants an argument"],
     [/ninechars/, "The length of a language subtag is not checked"],
