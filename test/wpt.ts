@@ -12,12 +12,13 @@ import { createContext, runInContext } from "node:vm";
 import {
     type AnyNode,
     type ChildNode,
-    Document,
-    Element,
+    type Element,
     isTag,
     NodeWithChildren,
 } from "domhandler";
-import { DomUtils, parseDocument } from "htmlparser2";
+import * as DomUtils from "domutils";
+import { html, parse, parseFragment } from "parse5";
+import { adapter as treeAdapter } from "parse5-htmlparser2-tree-adapter";
 import { describe, it } from "vitest";
 
 import * as CSSselect from "../src/index.js";
@@ -27,10 +28,6 @@ const knownFailures: [tests: RegExp, reason: string][] = [
     [/\*\|div|svg\|/, "Namespaces are not supported"],
     [/':invalid'$/, "This pseudo-class is not supported"],
     [/^:is\(\)/, "The parser wants an argument"],
-    [
-        /meta element to match :(?:last|only|nth-last)-child(?!\(n)/,
-        "htmlparser2 adds no `html` element",
-    ],
     [/ninechars/, "The length of a language subtag is not checked"],
     [/:has\((?:> :scope|:scope \.c|:scope\) \.c.*1$)/, "#1931"],
     [/appended to a disabled/, "#2033"],
@@ -64,8 +61,8 @@ const dom: Record<string, unknown> & ThisType<Element> = {
     get innerHTML() {
         return DomUtils.getInnerHTML(this);
     },
-    set innerHTML(html: string) {
-        this.children = parseDocument(html).children;
+    set innerHTML(value: string) {
+        this.children = parseFragment(this, value, { treeAdapter }).children;
         for (const child of this.children) child.parent = this;
     },
     getAttribute(name: string) {
@@ -80,8 +77,9 @@ const dom: Record<string, unknown> & ThisType<Element> = {
     appendChild(child: ChildNode) {
         DomUtils.appendChild(this, child);
     },
-    createDocumentFragment: () => new Document([]),
-    createElement: (name: string) => new Element(name, {}),
+    createDocumentFragment: () => treeAdapter.createDocumentFragment(),
+    createElement: (name: string) =>
+        treeAdapter.createElement(name, html.NS.HTML, []),
     getElementById(id: string) {
         return DomUtils.getElementById(id, this.children);
     },
@@ -125,7 +123,7 @@ function assertEquals(actual: unknown, expected: unknown, message = "") {
  * @returns The name and the error of each test.
  */
 function run(file: string) {
-    const document = parseDocument(read(file));
+    const document = parse(read(file), { treeAdapter });
     const results: [name: string, error?: Error][] = [];
 
     const context = createContext({
