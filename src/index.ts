@@ -193,8 +193,9 @@ export function prepareContext<Node, ElementNode extends Node>(
         elements = appendNextSiblings(elements, adapter);
     }
 
+    // `:scope` still needs every node of the context, and `removeSubsets` may change its argument.
     return Array.isArray(elements)
-        ? adapter.removeSubsets(elements)
+        ? adapter.removeSubsets([...elements])
         : adapter.getChildren(elements);
 }
 

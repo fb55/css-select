@@ -394,4 +394,15 @@ describe(":scope and the context", () => {
             CSSselect.selectAll(query, main.parent as AnyNode),
         ).toStrictEqual([div]);
     });
+
+    it("should keep nested nodes of the context", () => {
+        const [main] = parseDocument("<main><p><b></b></p></main>")
+            .children as Element[];
+        const context = [main, ...main.children];
+
+        expect(
+            CSSselect.selectAll<AnyNode, Element>(":has(:scope b)", context),
+        ).toStrictEqual([main]);
+        expect(context).toHaveLength(2);
+    });
 });
